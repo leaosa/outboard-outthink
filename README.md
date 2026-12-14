@@ -1,2 +1,48 @@
-# outboard-outthink
-Whiteboard / memory board local, livre e de código aberto para Windows e Linux
+# Outboard Outthink
+
+Whiteboard e memory board **local**, livre e de código aberto (GPL-3.0), para Windows e Linux.
+Arraste imagens, textos e links (inclusive do WhatsApp) e organize tudo livremente num quadro infinito.
+
+> Estado atual: **v0.0 – protótipo do passo 1.** O app já tem quadro com zoom e pan,
+> recebe arrastos e transforma cada um num cartão móvel. Ele também tem um
+> **Inspetor de arrasto** que mostra tudo o que outro app entregou no arrasto,
+> para descobrirmos o que o WhatsApp envia.
+
+## Plano do MVP
+
+1. **Base do projeto** – Tauri 2 + TypeScript + Konva.js, build automático para Windows e Linux, teste de arrasto do WhatsApp.
+2. **Canvas e ferramentas** – notas adesivas, desenho livre, formas e setas, imagens, seleção, redimensionar e rotacionar, e o "drop inteligente" que junta texto, link e imagem num só cartão.
+3. **Formato de arquivo enxuto** – `.board` = zip com o JSON do quadro e as imagens em binário (WebP, deduplicadas), salvamento automático, exportação PNG e PDF.
+4. **Acabamento e v0.1** – fontes estilo mão (Excalifont, OFL), tema claro e escuro, atalhos, release.
+
+## Por que Tauri
+
+A interface é web (HTML, CSS, TypeScript), como no Electron, mas o app usa o
+WebView do sistema em vez de embutir um Chromium inteiro. O instalador fica na
+casa de poucos MB em vez de mais de 100 MB, e o Tauri 2 também gera apps Android e iOS.
+
+## Como baixar a versão de teste
+
+Na aba **Actions** do GitHub, abra a execução mais recente do workflow **Build**
+e baixe o artefato `outboard-outthink-windows` ou `outboard-outthink-linux`.
+
+## Desenvolvimento
+
+Pré-requisitos: Node.js 20+, Rust estável e as dependências do Tauri para o seu
+sistema (https://tauri.app/start/prerequisites/).
+
+```bash
+npm install
+npm run tauri dev     # abre o app em modo de desenvolvimento
+npm run tauri build   # gera os instaladores em src-tauri/target/release/bundle
+```
+
+### Detalhe importante sobre arrastar e soltar
+
+Em `src-tauri/tauri.conf.json` a janela tem `"dragDropEnabled": false`. Sem isso
+o Tauri intercepta o arrasto e só entrega caminhos de arquivo, e perderíamos o
+texto, o HTML e os links que vêm junto.
+
+## Licença
+
+GPL-3.0. Veja [LICENSE](LICENSE).

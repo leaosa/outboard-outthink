@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Outboard Outthink</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <div id="board"></div>
+
+    <header class="toolbar">
+      <strong>Outboard Outthink</strong>
+      <span class="hint">Arraste algo para o quadro. Roda do mouse: zoom. Arrastar o fundo: mover.</span>
+      <button id="toggle-inspector" type="button">Inspetor de arrasto</button>
+    </header>
+
+    <aside id="inspector" class="inspector">
+      <div class="inspector-head">
+        <strong>Inspetor de arrasto</strong>
+        <div>
+          <button id="copy-report" type="button">Copiar relatório</button>
+          <button id="clear-report" type="button">Limpar</button>
+        </div>
+      </div>
+      <p class="hint">
+        Cada arrasto aparece aqui com todos os formatos que o app recebeu.
+        Use "Copiar relatório" e cole na conversa para analisarmos.
+      </p>
+      <ol id="drops"></ol>
+    </aside>
+
+    <div id="drop-overlay" class="drop-overlay">Solte para adicionar ao quadro</div>
+  </body>
+</html>
