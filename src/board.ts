@@ -106,11 +106,7 @@ export class Board {
       e.evt.preventDefault();
       const pointer = this.stage.getPointerPosition();
       if (!pointer) return;
-      const old = this.stage.scaleX();
-      const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, old * Math.exp(-e.evt.deltaY * 0.0015)));
-      const anchor = { x: (pointer.x - this.stage.x()) / old, y: (pointer.y - this.stage.y()) / old };
-      this.stage.scale({ x: scale, y: scale });
-      this.stage.position({ x: pointer.x - anchor.x * scale, y: pointer.y - anchor.y * scale });
+      this.zoomTo(this.stage.scaleX() * Math.exp(-e.evt.deltaY * 0.0015), pointer);
     });
 
     this.stage.on("pointerdown", (e) => {
@@ -152,6 +148,29 @@ export class Board {
     setupVideoHover(this.stage);
     this.stage.on("xChange yChange scaleXChange", () => this.drawGrid());
     this.drawGrid();
+  }
+
+  // ---------- zoom ----------
+
+  /** Muda o zoom mantendo parado o ponto `at` da tela (padrão: centro da janela). */
+  zoomTo(scale: number, at = { x: this.stage.width() / 2, y: this.stage.height() / 2 }) {
+    const old = this.stage.scaleX();
+    const s = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
+    const anchor = { x: (at.x - this.stage.x()) / old, y: (at.y - this.stage.y()) / old };
+    this.stage.scale({ x: s, y: s });
+    this.stage.position({ x: at.x - anchor.x * s, y: at.y - anchor.y * s });
+  }
+
+  /** Passos de zoom do teclado: 10%, 25%, 50%, 75%, 100%, 125%, 150%, 200%… */
+  zoomStep(dir: 1 | -1) {
+    const steps = [0.1, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 6, 8];
+    const cur = this.stage.scaleX();
+    const next = dir > 0 ? steps.find((v) => v > cur + 0.001) : [...steps].reverse().find((v) => v < cur - 0.001);
+    this.zoomTo(next ?? cur);
+  }
+
+  get zoom() {
+    return this.stage.scaleX();
   }
 
   // ---------- ferramentas ----------
@@ -594,10 +613,12 @@ export class Board {
 
     const previewed = new Set((content.previews ?? []).map((p) => p.url));
     for (const p of content.previews ?? []) {
-      const el = p.image ? await loadImage(p.image) : null;
+      // O cartão já tem a imagem (ex.: GIF arrastado do site): a miniatura da página seria repetida.
+      // Vídeo é exceção: a miniatura é onde o mouse toca a prévia.
+      const embed = videoEmbed(p.url);
+      const el = p.image && (embed || content.images.length === 0) ? await loadImage(p.image) : null;
       if (el) {
         const thumb = image(el, 160);
-        const embed = videoEmbed(p.url);
         if (embed) thumb.setAttr("video", embed); // passa o mouse: toca a prévia sem som
         add(thumb, 6);
       }

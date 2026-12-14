@@ -22,6 +22,7 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: "Ctrl+Shift+S", label: "Salvar como" },
   { keys: "Ctrl+O", label: "Abrir um quadro (.board)" },
   { keys: "Ctrl+N", label: "Quadro novo" },
+  { keys: "Ctrl+W", label: "Fechar o app (o quadro aberto fica guardado)" },
   { keys: "V", label: "Ferramenta: selecionar e mover" },
   { keys: "T", label: "Ferramenta: texto" },
   { keys: "D", label: "Ferramenta: desenho livre" },
@@ -39,6 +40,8 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: "Clique fora / Ctrl+Enter / Esc", label: "Terminar de editar o texto" },
   { keys: "Espaço + arrastar", label: "Mover o quadro com qualquer ferramenta" },
   { keys: "Roda do mouse", label: "Zoom" },
+  { keys: "Ctrl+ / Ctrl−", label: "Aumentar / diminuir o zoom" },
+  { keys: "Ctrl+0", label: "Zoom em 100%" },
   { keys: "L", label: "Ligar ou desligar a prévia de links" },
   { keys: "I", label: "Mostrar ou esconder o inspetor de arrasto" },
   { keys: "?", label: "Esta lista de atalhos" },
@@ -141,7 +144,7 @@ export function setupMenu(board: Board, files: Files, toggleInspector: () => voi
       ),
     );
 
-    section(`Tamanho: ${s.size}px`, "size");
+    const sizeLabel = section(`Tamanho: ${s.size}px`, "size");
     const range = document.createElement("input");
     range.type = "range";
     range.min = "1";
@@ -149,7 +152,7 @@ export function setupMenu(board: Board, files: Files, toggleInspector: () => voi
     range.value = String(s.size);
     range.addEventListener("input", () => {
       board.update({ size: Number(range.value) });
-      menu.querySelectorAll(".menu-section span:last-child")[3].textContent = `Tamanho: ${range.value}px`;
+      sizeLabel.textContent = `Tamanho: ${range.value}px`;
     });
     menu.append(range);
 
@@ -177,6 +180,13 @@ export function setupMenu(board: Board, files: Files, toggleInspector: () => voi
     custom.addEventListener("change", () => board.restyleSelected({ color: custom.value }));
     colors.append(custom);
     menu.append(colors);
+
+    section(`Zoom: ${Math.round(board.zoom * 100)}%`, "zoom");
+    row([
+      chip("Diminuir", false, () => board.zoomStep(-1), "Ctrl−", "zoom-out"),
+      chip("100%", Math.abs(board.zoom - 1) < 0.001, () => board.zoomTo(1), "Ctrl+0"),
+      chip("Aumentar", false, () => board.zoomStep(1), "Ctrl+", "zoom"),
+    ]);
 
     section("Grade", "grid");
     const gridNames: [GridStyle, string, IconName][] = [["off", "Nenhuma", "grid-off"], ["dots", "Pontos", "dots"], ["lines", "Linhas", "grid"]];
@@ -211,6 +221,7 @@ export function setupMenu(board: Board, files: Files, toggleInspector: () => voi
     t.textContent = text;
     el.append(t);
     menu.append(el);
+    return t;
   }
   function separator() {
     menu.append(document.createElement("hr"));
@@ -328,6 +339,15 @@ export function setupMenu(board: Board, files: Files, toggleInspector: () => voi
     if (ctrl && key === "z" && !e.shiftKey) return void (e.preventDefault(), board.undo());
     if (ctrl && ((key === "z" && e.shiftKey) || key === "y")) return void (e.preventDefault(), board.redo());
     if (ctrl && key === "s") return void (e.preventDefault(), e.shiftKey ? files.saveAs() : files.save());
+    // Zoom do quadro (e não da página inteira, que é o padrão do navegador).
+    if (ctrl && (e.key === "=" || e.key === "+")) return void (e.preventDefault(), board.zoomStep(1));
+    if (ctrl && (e.key === "-" || e.key === "_")) return void (e.preventDefault(), board.zoomStep(-1));
+    if (ctrl && e.key === "0") return void (e.preventDefault(), board.zoomTo(1));
+    if (ctrl && key === "w") {
+      e.preventDefault();
+      if ("__TAURI_INTERNALS__" in window) void import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().close());
+      return;
+    }
     if (ctrl && key === "o") return void (e.preventDefault(), files.open());
     if (ctrl && key === "n") return void (e.preventDefault(), files.newBoard());
     if (ctrl && e.shiftKey && e.key === "ArrowUp") return void board.bringToFront();

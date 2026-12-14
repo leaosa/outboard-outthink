@@ -25,6 +25,7 @@ pincel, tamanho, cor, snapping, inspetor de arrasto e a lista de atalhos).
 | --- | --- |
 | Ctrl+S / Ctrl+Shift+S | Salvar / salvar como |
 | Ctrl+O / Ctrl+N | Abrir um quadro / quadro novo |
+| Ctrl+W | Fechar o app (o quadro aberto fica guardado) |
 | V / T / D | Selecionar, texto, desenho livre |
 | 1 / 2 / 3 | Caneta, marcador, marca-texto |
 | [ / ] | Diminuir / aumentar o pincel |
@@ -36,6 +37,7 @@ pincel, tamanho, cor, snapping, inspetor de arrasto e a lista de atalhos).
 | Ctrl+Shift+↑ / ↓ | Trazer para frente / enviar para trás |
 | Duplo clique | Editar um texto |
 | Espaço + arrastar | Mover o quadro com qualquer ferramenta |
+| Ctrl+ / Ctrl− / Ctrl+0 | Aumentar / diminuir o zoom / voltar a 100% |
 | L | Prévia de links (liga/desliga) |
 | ? | Lista de atalhos |
 
