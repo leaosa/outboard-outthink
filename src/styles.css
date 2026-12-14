@@ -18,7 +18,7 @@
   background: transparent;
   --accent: #6965db;
   --radius: 12px;
-  --glass: rgb(255 255 255 / 78%);
+  --glass: rgb(255 255 255 / 90%);
 }
 
 * { box-sizing: border-box; }
