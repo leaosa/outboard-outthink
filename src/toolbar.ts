@@ -2,7 +2,7 @@
  * Barra de ferramentas na lateral esquerda, com os mesmos ícones do menu.
  * Pode ser recolhida (a escolha fica salva); recolhida, sobra só um botão.
  */
-import type { Board, BrushType, Tool } from "./board";
+import { nextGrid, type Board, type BrushType, type Tool } from "./board";
 import { icon, type IconName } from "./icons";
 import type { FontKind } from "./markdown";
 import { setTitlebarVisible, titlebarVisible } from "./titlebar";
@@ -77,6 +77,8 @@ export function setupToolbar(board: Board, files: Files, actions: { toggleInspec
     ]);
     group([button("undo", "Desfazer (Ctrl+Z)", () => board.undo()), button("redo", "Refazer (Ctrl+Shift+Z)", () => board.redo())]);
     group([
+      button(s.grid === "dots" ? "dots" : s.grid === "lines" ? "grid" : "grid-off", "Grade: nenhuma, pontos, linhas (Shift+G)", () =>
+        board.update({ grid: nextGrid(board.settings.grid) }), s.grid !== "off", true),
       button("snap", "Snapping (G)", () => board.update({ snap: !board.settings.snap }), s.snap, true),
       button("link", "Prévia de links (L)", () => board.update({ linkPreview: !board.settings.linkPreview }), s.linkPreview, true),
       button("titlebar", "Barra de título", () => {

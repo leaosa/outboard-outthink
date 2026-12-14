@@ -29,6 +29,7 @@ pincel, tamanho, cor, snapping, inspetor de arrasto e a lista de atalhos).
 | 1 / 2 / 3 | Caneta, marcador, marca-texto |
 | [ / ] | Diminuir / aumentar o pincel |
 | G | Snapping (grade e alinhamento com outros itens) |
+| Shift+G | Grade visível: nenhuma, pontos, linhas (tamanho no menu) |
 | Ctrl+Z / Ctrl+Shift+Z | Desfazer / refazer |
 | Ctrl+C / Ctrl+V | Copiar o item selecionado / colar no quadro |
 | Delete | Apagar o item selecionado |

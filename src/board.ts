@@ -11,11 +11,13 @@ const CARD_WIDTH = 280;
 const PADDING = 12;
 const MIN_SCALE = 0.1;
 const MAX_SCALE = 8;
-const GRID = 20;
 const SNAP_DISTANCE = 6; // em pixels de tela
 
 export type Tool = "select" | "text" | "draw";
 export type BrushType = "caneta" | "marcador" | "marca-texto";
+export type GridStyle = "off" | "dots" | "lines";
+export const GRID_SIZES = [10, 20, 40, 80];
+const GRID_KEY = "outboard.grid";
 
 export interface Settings {
   tool: Tool;
@@ -25,6 +27,9 @@ export interface Settings {
   snap: boolean;
   linkPreview: boolean;
   font: FontKind;
+  /** Grade visível no fundo; o snapping usa o mesmo tamanho. */
+  grid: GridStyle;
+  gridSize: number;
 }
 
 /** Como cada pincel desenha (perfect-freehand + aparência no Konva). */
@@ -37,7 +42,10 @@ const BRUSHES: Record<BrushType, { thinning: number; scale: number; opacity: num
 /** Quadro infinito com zoom e pan. Cartões, textos e traços são itens móveis. */
 export class Board {
   readonly stage: Konva.Stage;
-  readonly settings: Settings = { tool: "select", brush: "caneta", size: 6, color: "#1e1e1e", snap: false, linkPreview: true, font: "hand" };
+  readonly settings: Settings = {
+    tool: "select", brush: "caneta", size: 6, color: "#1e1e1e", snap: false, linkPreview: true, font: "hand",
+    ...loadGrid(),
+  };
   onChange: () => void = () => {};
   /** Qualquer mudança no conteúdo do quadro (para o "não salvo" e o save automático). */
   onEdit: () => void = () => {};
@@ -136,6 +144,8 @@ export class Board {
 
     this.updateDraggable();
     setupVideoHover(this.stage);
+    this.stage.on("xChange yChange scaleXChange", () => this.drawGrid());
+    this.drawGrid();
   }
 
   // ---------- ferramentas ----------
@@ -150,7 +160,31 @@ export class Board {
 
   update(patch: Partial<Settings>) {
     Object.assign(this.settings, patch);
+    if ("grid" in patch || "gridSize" in patch) {
+      localStorage.setItem(GRID_KEY, JSON.stringify({ grid: this.settings.grid, gridSize: this.settings.gridSize }));
+      this.drawGrid();
+    }
     this.onChange();
+  }
+
+  /** Grade como fundo do quadro (CSS), acompanhando zoom e pan. Não entra no arquivo nem na exportação. */
+  private drawGrid() {
+    const style = this.stage.container().style;
+    const { grid, gridSize } = this.settings;
+    let step = gridSize * this.stage.scaleX();
+    if (grid === "off") {
+      style.backgroundImage = "none";
+      return;
+    }
+    while (step < 8) step *= 2; // muito afastado: uma linha a cada duas, para não virar borrão
+    const c = grid === "dots" ? "rgb(0 0 0 / 18%)" : "rgb(0 0 0 / 7%)";
+    style.backgroundImage =
+      grid === "dots"
+        ? `radial-gradient(circle, ${c} 1.2px, transparent 1.4px)`
+        : `linear-gradient(to right, ${c} 1px, transparent 1px), linear-gradient(to bottom, ${c} 1px, transparent 1px)`;
+    style.backgroundSize = `${step}px ${step}px`;
+    const off = grid === "dots" ? step / 2 : 0; // o ponto fica no cruzamento da grade
+    style.backgroundPosition = `${this.stage.x() - off}px ${this.stage.y() - off}px`;
   }
 
   private updateDraggable() {
@@ -427,8 +461,9 @@ export class Board {
         }
     }
 
-    const dx = bestX ? bestX.d : Math.round(box.x / GRID) * GRID - box.x;
-    const dy = bestY ? bestY.d : Math.round(box.y / GRID) * GRID - box.y;
+    const g = this.settings.gridSize;
+    const dx = bestX ? bestX.d : Math.round(box.x / g) * g - box.x;
+    const dy = bestY ? bestY.d : Math.round(box.y / g) * g - box.y;
     node.position({ x: node.x() + dx, y: node.y() + dy });
 
     const view = this.visibleArea();
@@ -729,6 +764,18 @@ export class Board {
   }
 }
 
+function loadGrid(): { grid: GridStyle; gridSize: number } {
+  try {
+    const v = JSON.parse(localStorage.getItem(GRID_KEY) ?? "{}");
+    return {
+      grid: ["off", "dots", "lines"].includes(v.grid) ? v.grid : "off",
+      gridSize: GRID_SIZES.includes(v.gridSize) ? v.gridSize : 20,
+    };
+  } catch {
+    return { grid: "off", gridSize: 20 };
+  }
+}
+
 const round = (v: number) => Math.round(v * 10) / 10;
 const num = (v: unknown, fallback = 0) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
 
@@ -779,4 +826,8 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
     img.onerror = () => resolve(null);
     img.src = src;
   });
+}
+
+export function nextGrid(g: GridStyle): GridStyle {
+  return g === "off" ? "dots" : g === "dots" ? "lines" : "off";
 }

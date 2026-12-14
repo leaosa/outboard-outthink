@@ -4,7 +4,7 @@
  */
 import { checkForUpdate } from "./updates";
 import { setTitlebarVisible, titlebarVisible } from "./titlebar";
-import { isTyping, type Board, type BrushType, type Tool } from "./board";
+import { GRID_SIZES, isTyping, nextGrid, type Board, type BrushType, type GridStyle, type Tool } from "./board";
 import type { FontKind } from "./markdown";
 import { icon, type IconName } from "./icons";
 import { COLORS, setupToolbar, toolbarVisible } from "./toolbar";
@@ -28,6 +28,7 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: "1 / 2 / 3", label: "Pincel: caneta, marcador, marca-texto" },
   { keys: "[ / ]", label: "Diminuir / aumentar o pincel" },
   { keys: "G", label: "Ligar ou desligar o snapping" },
+  { keys: "Shift+G", label: "Grade: nenhuma, pontos, linhas" },
   { keys: "Ctrl+Z", label: "Desfazer" },
   { keys: "Ctrl+Shift+Z / Ctrl+Y", label: "Refazer" },
   { keys: "Ctrl+C", label: "Copiar o item selecionado" },
@@ -176,6 +177,11 @@ export function setupMenu(board: Board, files: Files, toggleInspector: () => voi
     custom.addEventListener("change", () => board.restyleSelected({ color: custom.value }));
     colors.append(custom);
     menu.append(colors);
+
+    section("Grade", "grid");
+    const gridNames: [GridStyle, string, IconName][] = [["off", "Nenhuma", "grid-off"], ["dots", "Pontos", "dots"], ["lines", "Linhas", "grid"]];
+    row(gridNames.map(([g, label, ic]) => chip(label, s.grid === g, () => board.update({ grid: g }), "Shift+G", ic)));
+    row(GRID_SIZES.map((n) => chip(`${n}px`, s.gridSize === n, () => board.update({ gridSize: n, grid: s.grid === "off" ? "dots" : s.grid }), "")));
 
     separator();
     action("Desfazer", "Ctrl+Z", () => board.undo(), "undo");
@@ -339,7 +345,8 @@ export function setupMenu(board: Board, files: Files, toggleInspector: () => voi
       case "1": case "2": case "3": board.update({ brush: brushes[Number(e.key) - 1] }); break;
       case "[": board.update({ size: Math.max(1, board.settings.size - 1) }); break;
       case "]": board.update({ size: Math.min(48, board.settings.size + 1) }); break;
-      case "g": case "G": board.update({ snap: !board.settings.snap }); break;
+      case "g": board.update({ snap: !board.settings.snap }); break;
+      case "G": board.update({ grid: nextGrid(board.settings.grid) }); break;
       case "i": case "I": toggleInspector(); break;
       case "l": case "L": board.update({ linkPreview: !board.settings.linkPreview }); break;
       case "?": showShortcuts(); break;
