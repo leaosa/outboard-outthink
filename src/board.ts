@@ -106,6 +106,8 @@ export class Board {
         if (p) this.editText(null, p);
         return;
       }
+      // Alças de redimensionar/girar pertencem ao transformer: não mexem na seleção.
+      if (e.target.findAncestor("Transformer") || e.target instanceof Konva.Transformer) return;
       this.select(tool === "select" ? itemOf(e.target) : null);
     });
     this.stage.on("pointermove", () => this.extendStroke());
