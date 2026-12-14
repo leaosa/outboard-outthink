@@ -114,6 +114,12 @@ export class Board {
     });
 
     this.stage.on("pointerdown", (e) => {
+      // Clicar fora do texto em edição só termina a edição.
+      if (this.closeEditor) {
+        e.evt.preventDefault();
+        this.closeEditor();
+        return;
+      }
       if (e.evt.button !== 0 || this.spaceDown) return;
       const { tool } = this.settings;
       if (tool === "draw") return this.startStroke();
@@ -336,10 +342,18 @@ export class Board {
     this.transformer.forceUpdate();
   }
 
-  /** Abre um campo para escrever (Markdown). Sem item, cria um texto novo em `at`. */
+  /** Fecha a edição de texto aberta (clicar fora do texto). */
+  private closeEditor: (() => void) | null = null;
+
+  /**
+   * Abre a edição de um texto (Markdown). Sem item, cria um texto novo em `at`.
+   * O quadro mostra o texto já formatado enquanto se digita; o Markdown cru fica
+   * num painel pequeno logo abaixo dele.
+   */
   editText(item: Konva.Group | null, at?: { x: number; y: number }) {
     if (this.editing) return;
     this.editing = true;
+    this.select(null);
     const group =
       item ??
       new Konva.Group({
@@ -348,31 +362,47 @@ export class Board {
       });
     if (!item) this.layer.add(group); // precisa estar no quadro para calcular a posição
     const a = group.getAttrs() as TextAttrs;
-    const pos = group.getAbsolutePosition();
-    const rect = this.stage.container().getBoundingClientRect();
+    const previous = a.markdown;
+
+    const frame = document.createElement("div");
+    frame.className = "text-frame";
+    const panel = document.createElement("div");
+    panel.className = "text-panel";
     const area = document.createElement("textarea");
     area.className = "text-editor";
-    area.value = a.markdown;
+    area.value = previous;
     area.spellcheck = false;
-    Object.assign(area.style, {
-      left: `${rect.left + pos.x}px`,
-      top: `${rect.top + pos.y}px`,
-      fontSize: `${a.fontSize * group.getAbsoluteScale().x}px`,
-      lineHeight: "1.35",
-      color: a.color,
-      fontFamily: FONT_CSS[a.font],
-      transform: `rotate(${group.getAbsoluteRotation()}deg)`,
-    });
-    group.hide();
-    document.body.append(area);
-    const fit = () => {
+    area.placeholder = "Escreva aqui… **negrito**, *itálico*, # título, - lista";
+    area.style.fontFamily = FONT_CSS[a.font];
+    const hint = document.createElement("div");
+    hint.className = "text-hint";
+    hint.textContent = "Markdown · clique fora ou Ctrl+Enter para terminar";
+    panel.append(area, hint);
+    document.body.append(frame, panel);
+
+    // Prévia ao vivo: redesenha o texto no quadro a cada tecla e acompanha com o painel.
+    const sync = () => {
+      group.setAttr("markdown", area.value);
+      this.drawText(group);
+      this.layer.batchDraw();
       area.style.height = "auto";
-      area.style.height = `${area.scrollHeight}px`;
-      area.style.width = "auto";
-      area.style.width = `${Math.max(40, area.scrollWidth + 4)}px`;
+      area.style.height = `${Math.min(260, area.scrollHeight)}px`;
+      const box = this.stage.container().getBoundingClientRect();
+      const r = group.getClientRect();
+      const minW = 24 * this.stage.scaleX();
+      Object.assign(frame.style, {
+        left: `${box.left + r.x - 6}px`, top: `${box.top + r.y - 6}px`,
+        width: `${Math.max(minW, r.width) + 12}px`, height: `${Math.max(a.fontSize * this.stage.scaleX() * 1.35, r.height) + 12}px`,
+      });
+      const top = box.top + r.y + Math.max(a.fontSize * this.stage.scaleX() * 1.35, r.height) + 14;
+      const left = Math.min(box.left + r.x - 6, window.innerWidth - panel.offsetWidth - 8);
+      panel.style.left = `${Math.max(8, left)}px`;
+      // Sem espaço embaixo, o painel vai para cima do texto.
+      panel.style.top = `${top + panel.offsetHeight > window.innerHeight - 8 ? Math.max(8, box.top + r.y - panel.offsetHeight - 14) : top}px`;
     };
-    fit();
-    area.addEventListener("input", fit);
+    sync();
+    area.addEventListener("input", sync);
+    this.stage.on("xChange.edit yChange.edit scaleXChange.edit", sync);
     area.focus();
 
     let done = false;
@@ -380,20 +410,23 @@ export class Board {
       if (done) return;
       done = true;
       this.editing = false;
+      this.closeEditor = null;
+      this.stage.off(".edit");
       const value = area.value.replace(/\s+$/, "");
-      area.remove();
-      const previous = a.markdown;
-      group.show();
-      if (!value) {
-        if (item) this.removeWithUndo(item);
-        else group.destroy();
-        this.select(null);
-        return;
-      }
+      frame.remove();
+      panel.remove();
       const set = (md: string) => {
         group.setAttr("markdown", md);
         this.drawText(group);
       };
+      if (!value) {
+        set(previous);
+        if (item) this.removeWithUndo(item);
+        else group.destroy();
+        this.select(null);
+        this.layer.batchDraw();
+        return;
+      }
       set(value);
       if (!item) {
         group.remove();
@@ -401,11 +434,13 @@ export class Board {
         // Como no Excalidraw: terminou o texto, volta para selecionar com ele marcado.
         this.setTool("select");
         this.select(group);
-      } else if (previous !== value) {
-        this.record({ undo: () => set(previous), redo: () => set(value) });
+      } else {
+        if (previous !== value) this.record({ undo: () => set(previous), redo: () => set(value) });
+        this.select(group);
       }
       this.layer.batchDraw();
     };
+    this.closeEditor = () => area.blur();
     area.addEventListener("blur", commit);
     area.addEventListener("keydown", (e) => {
       if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) {

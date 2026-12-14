@@ -36,7 +36,7 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: "Delete", label: "Apagar o item selecionado" },
   { keys: "Ctrl+Shift+↑ / ↓", label: "Trazer para frente / enviar para trás" },
   { keys: "Duplo clique", label: "Editar um texto" },
-  { keys: "Ctrl+Enter / Esc", label: "Terminar de editar o texto" },
+  { keys: "Clique fora / Ctrl+Enter / Esc", label: "Terminar de editar o texto" },
   { keys: "Espaço + arrastar", label: "Mover o quadro com qualquer ferramenta" },
   { keys: "Roda do mouse", label: "Zoom" },
   { keys: "L", label: "Ligar ou desligar a prévia de links" },
