@@ -33,13 +33,29 @@ export function videoEmbed(url: string): string | null {
 }
 
 const blocked = new Set<string>(); // vídeos que o site não deixou embutir
+const HOVER_DELAY = 5000; // só toca depois de 5 s com o mouse parado em cima
 
 export function setupVideoHover(stage: Konva.Stage) {
   let current: { node: Konva.Node; frame: HTMLIFrameElement } | null = null;
 
+  let pending: { node: Konva.Node; timer: number } | null = null;
+
   const hide = () => {
+    if (pending) clearTimeout(pending.timer);
+    pending = null;
     current?.frame.remove();
     current = null;
+  };
+
+  /** Espera o tempo de hover antes de abrir o player. */
+  const arm = (node: Konva.Node, src: string) => {
+    if (current?.node === node) return place();
+    if (pending?.node === node) return;
+    hide();
+    pending = { node, timer: window.setTimeout(() => {
+      pending = null;
+      if (node.getStage()) show(node, src);
+    }, HOVER_DELAY) };
   };
 
   const show = (node: Konva.Node, src: string) => {
@@ -75,7 +91,7 @@ export function setupVideoHover(stage: Konva.Stage) {
   stage.on("pointermove", (e) => {
     const target = e.target as Konva.Node;
     const src = target.getAttr("video") as string | undefined;
-    if (src && !blocked.has(src) && target.getStage()) show(target, src);
+    if (src && !blocked.has(src) && target.getStage()) arm(target, src);
     else hide();
   });
   stage.on("pointerleave wheel dragstart pointerdown", hide);

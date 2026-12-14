@@ -71,7 +71,7 @@ ganha título, descrição, imagem e nome do site, lidos da própria página. Pa
 isso o app acessa o endereço do link. Dá para desligar no menu (tecla L).
 Endereços da rede local nunca são acessados.
 
-Em links do YouTube e do Dailymotion, passar o mouse na miniatura toca uma
+Em links do YouTube e do Dailymotion, deixar o mouse 5 segundos na miniatura toca uma
 prévia do vídeo, sempre sem som, usando o player oficial embutido. Ao tirar o
 mouse o player some. Se o site não deixar embutir o vídeo, fica a miniatura.
 
