@@ -3,9 +3,14 @@ name: Build
 on:
   push:
     branches: ["**"]
-    tags: ["v*"]
   pull_request:
   workflow_dispatch:
+  # Publicar uma release no GitHub (com qualquer nome de tag) gera e anexa os instaladores.
+  release:
+    types: [published]
+
+permissions:
+  contents: write # necessário para anexar os instaladores na release
 
 jobs:
   build:
@@ -46,10 +51,8 @@ jobs:
           # Repositório onde o app procura novas versões (nada fica escrito no código).
           VITE_UPDATE_REPO: ${{ github.repository }}
         with:
-          # Em tags v*, cria um rascunho de release com os instaladores.
-          tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
-          releaseName: "Outboard Outthink ${{ github.ref_name }}"
-          releaseDraft: true
+          # Numa release publicada, anexa os instaladores nela mesma.
+          releaseId: ${{ github.event_name == 'release' && github.event.release.id || '' }}
 
       - name: Tamanho dos instaladores
         shell: bash

@@ -87,8 +87,9 @@ consultado vem da variável `VITE_UPDATE_REPO`, definida no build do GitHub
 Actions; em builds locais sem ela, a verificação fica desligada.
 
 Para lançar uma versão: atualize a versão em `package.json`,
-`src-tauri/tauri.conf.json` e `src-tauri/Cargo.toml`, crie a tag `vX.Y.Z` e
-publique o rascunho de release que o workflow cria.
+`src-tauri/tauri.conf.json` e `src-tauri/Cargo.toml` e publique uma release no
+GitHub (tag `vX.Y.Z`). O workflow roda sozinho e anexa os instaladores do
+Windows e do Linux na release em alguns minutos.
 
 ## Textos e Markdown
 
