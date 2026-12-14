@@ -19,6 +19,8 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: "1 / 2 / 3", label: "Pincel: caneta, marcador, marca-texto" },
   { keys: "[ / ]", label: "Diminuir / aumentar o pincel" },
   { keys: "G", label: "Ligar ou desligar o snapping" },
+  { keys: "Ctrl+Z", label: "Desfazer" },
+  { keys: "Ctrl+Shift+Z / Ctrl+Y", label: "Refazer" },
   { keys: "Ctrl+C", label: "Copiar o item selecionado" },
   { keys: "Ctrl+V", label: "Colar no quadro" },
   { keys: "Delete", label: "Apagar o item selecionado" },
@@ -136,6 +138,8 @@ export function setupMenu(board: Board, toggleInspector: () => void) {
     menu.append(colors);
 
     separator();
+    action("Desfazer", "Ctrl+Z", () => board.undo());
+    action("Refazer", "Ctrl+Shift+Z", () => board.redo());
     toggle("Snapping (grade e alinhamento)", "G", s.snap, () => board.update({ snap: !board.settings.snap }));
     action("Inspetor de arrasto", "I", toggleInspector);
     action("Atalhos de teclado", "?", showShortcuts);
@@ -227,6 +231,9 @@ export function setupMenu(board: Board, toggleInspector: () => void) {
       board.select(null);
       return;
     }
+    const key = e.key.toLowerCase();
+    if (ctrl && key === "z" && !e.shiftKey) return void (e.preventDefault(), board.undo());
+    if (ctrl && ((key === "z" && e.shiftKey) || key === "y")) return void (e.preventDefault(), board.redo());
     if (ctrl && e.shiftKey && e.key === "ArrowUp") return void board.bringToFront();
     if (ctrl && e.shiftKey && e.key === "ArrowDown") return void board.sendToBack();
     if (ctrl || e.altKey) return; // Ctrl+C / Ctrl+V ficam com os eventos copy e paste

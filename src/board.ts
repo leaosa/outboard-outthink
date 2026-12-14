@@ -39,6 +39,8 @@ export class Board {
   private selected: Konva.Node | null = null;
   private drawing: { node: Konva.Path; points: number[][] } | null = null;
   private spaceDown = false;
+  private undoStack: Step[] = [];
+  private redoStack: Step[] = [];
 
   constructor(container: HTMLDivElement) {
     this.stage = new Konva.Stage({ container, width: window.innerWidth, height: window.innerHeight, draggable: true });
@@ -53,6 +55,16 @@ export class Board {
       anchorStroke: "#6965db",
     });
     this.layer.add(this.transformer);
+    let before: Pose | null = null;
+    this.transformer.on("transformstart", () => {
+      const n = this.transformer.nodes()[0];
+      if (n) before = pose(n);
+    });
+    this.transformer.on("transformend", () => {
+      const n = this.transformer.nodes()[0];
+      if (n && before) this.recordPose(n, before);
+      before = null;
+    });
 
     window.addEventListener("resize", () => {
       this.stage.size({ width: window.innerWidth, height: window.innerHeight });
@@ -136,13 +148,66 @@ export class Board {
     const node = item as Konva.Node;
     node.addName("item");
     node.draggable(this.settings.tool === "select");
+    let before: Pose | null = null;
+    let z = 0;
     node.on("dragstart", () => {
+      before = pose(node);
+      z = node.zIndex();
       node.moveToTop();
       this.transformer.moveToTop();
     });
     node.on("dragmove", () => this.snap(node));
-    node.on("dragend", () => this.guides.destroyChildren());
+    node.on("dragend", () => {
+      this.guides.destroyChildren();
+      if (!before) return;
+      const from = before, after = pose(node), zAfter = node.zIndex();
+      this.record({
+        undo: () => { node.setAttrs(from); node.zIndex(z); },
+        redo: () => { node.setAttrs(after); node.zIndex(zAfter); },
+      });
+      before = null;
+    });
     this.layer.add(item);
+    this.record({
+      undo: () => { node.remove(); if (this.selected === node) this.select(null); },
+      redo: () => this.layer.add(item),
+    });
+  }
+
+  // ---------- desfazer / refazer ----------
+
+  private record(step: Step) {
+    this.undoStack.push(step);
+    if (this.undoStack.length > 300) this.undoStack.shift();
+    this.redoStack = [];
+  }
+
+  private recordPose(node: Konva.Node, from: Pose) {
+    const after = pose(node);
+    this.record({ undo: () => node.setAttrs(from), redo: () => node.setAttrs(after) });
+  }
+
+  undo() {
+    const step = this.undoStack.pop();
+    if (!step) return;
+    step.undo();
+    this.redoStack.push(step);
+    this.afterHistory();
+  }
+
+  redo() {
+    const step = this.redoStack.pop();
+    if (!step) return;
+    step.redo();
+    this.undoStack.push(step);
+    this.afterHistory();
+  }
+
+  private afterHistory() {
+    if (this.selected && !this.selected.getLayer()) this.select(null);
+    this.transformer.forceUpdate();
+    this.transformer.moveToTop();
+    this.layer.batchDraw();
   }
 
   // ---------- desenho livre ----------
@@ -240,8 +305,12 @@ export class Board {
       done = true;
       const value = area.value.replace(/\s+$/, "");
       area.remove();
+      const previous = text.text();
       if (!value) {
-        text.destroy();
+        text.text(previous);
+        text.show();
+        if (node) this.removeWithUndo(node);
+        else text.destroy();
         this.select(null);
         return;
       }
@@ -250,6 +319,8 @@ export class Board {
       if (!node) {
         text.remove();
         this.addItem(text);
+      } else if (previous !== value) {
+        this.record({ undo: () => text.text(previous), redo: () => text.text(value) });
       }
       this.layer.batchDraw();
     };
@@ -409,19 +480,46 @@ export class Board {
 
   deleteSelected() {
     if (!this.selected) return;
-    this.selected.destroy();
+    this.removeWithUndo(this.selected);
     this.select(null);
   }
 
+  /** Tira o item do quadro sem destruir, para o Ctrl+Z poder trazer de volta. */
+  private removeWithUndo(node: Konva.Node) {
+    const z = node.zIndex();
+    node.remove();
+    this.record({
+      undo: () => { this.layer.add(node as Konva.Shape); node.zIndex(z); },
+      redo: () => node.remove(),
+    });
+  }
+
   bringToFront() {
-    this.selected?.moveToTop();
-    this.transformer.moveToTop();
+    this.reorder((n) => n.moveToTop());
   }
 
   sendToBack() {
-    this.selected?.moveToBottom();
+    this.reorder((n) => n.moveToBottom());
+  }
+
+  private reorder(move: (n: Konva.Node) => void) {
+    const n = this.selected;
+    if (!n) return;
+    const z = n.zIndex();
+    move(n);
+    this.transformer.moveToTop();
+    const after = n.zIndex();
+    this.record({ undo: () => n.zIndex(z), redo: () => n.zIndex(after) });
   }
 }
+
+interface Step {
+  undo: () => void;
+  redo: () => void;
+}
+
+type Pose = { x: number; y: number; scaleX: number; scaleY: number; rotation: number };
+const pose = (n: Konva.Node): Pose => ({ x: n.x(), y: n.y(), scaleX: n.scaleX(), scaleY: n.scaleY(), rotation: n.rotation() });
 
 function itemOf(node: Konva.Node): Konva.Node | null {
   let n: Konva.Node | null = node;
