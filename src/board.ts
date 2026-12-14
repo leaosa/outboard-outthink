@@ -1,6 +1,7 @@
 import Konva from "konva";
 import { getStroke } from "perfect-freehand";
 import type { DropContent } from "./drop";
+import { FONT_FAMILIES as FONT_CSS, renderMarkdown, type FontKind } from "./markdown";
 
 const CARD_WIDTH = 280;
 const PADDING = 12;
@@ -19,6 +20,7 @@ export interface Settings {
   color: string;
   snap: boolean;
   linkPreview: boolean;
+  font: FontKind;
 }
 
 /** Como cada pincel desenha (perfect-freehand + aparência no Konva). */
@@ -31,7 +33,7 @@ const BRUSHES: Record<BrushType, { thinning: number; scale: number; opacity: num
 /** Quadro infinito com zoom e pan. Cartões, textos e traços são itens móveis. */
 export class Board {
   readonly stage: Konva.Stage;
-  readonly settings: Settings = { tool: "select", brush: "caneta", size: 6, color: "#1e1e1e", snap: false, linkPreview: true };
+  readonly settings: Settings = { tool: "select", brush: "caneta", size: 6, color: "#1e1e1e", snap: false, linkPreview: true, font: "hand" };
   onChange: () => void = () => {};
 
   private layer: Konva.Layer;
@@ -100,8 +102,10 @@ export class Board {
       if (e.evt.button !== 0 || this.spaceDown) return;
       const { tool } = this.settings;
       if (tool === "draw") return this.startStroke();
-      if (tool === "text" && !(e.target instanceof Konva.Text)) {
+      if (tool === "text") {
         e.evt.preventDefault(); // não deixa o canvas roubar o foco do campo de texto
+        const hit = itemOf(e.target);
+        if (isTextItem(hit)) return this.editText(hit);
         const p = this.stage.getRelativePointerPosition();
         if (p) this.editText(null, p);
         return;
@@ -115,7 +119,7 @@ export class Board {
 
     this.stage.on("dblclick dbltap", (e) => {
       const item = itemOf(e.target);
-      if (item instanceof Konva.Text) this.editText(item);
+      if (isTextItem(item)) this.editText(item);
     });
 
     this.updateDraggable();
@@ -267,30 +271,43 @@ export class Board {
 
   // ---------- texto ----------
 
-  /** Abre um campo de texto no quadro. Sem nó, cria um texto novo em `at`. */
-  editText(node: Konva.Text | null, at?: { x: number; y: number }) {
-    const scale = this.stage.scaleX();
-    const text =
-      node ??
-      new Konva.Text({
-        x: at!.x, y: at!.y, text: "", fontSize: Math.max(14, this.settings.size * 3),
-        fill: this.settings.color, lineHeight: 1.3, fontFamily: "system-ui, sans-serif",
+  /** Redesenha um texto do quadro a partir do Markdown guardado nele. */
+  private drawText(group: Konva.Group) {
+    const a = group.getAttrs() as TextAttrs;
+    const { group: md, width, height } = renderMarkdown(a.markdown, { fontSize: a.fontSize, color: a.color, font: a.font });
+    group.destroyChildren();
+    // Área invisível para clicar em qualquer ponto do texto, não só nas letras.
+    group.add(new Konva.Rect({ width, height, fill: "rgba(0,0,0,0)" }), ...md.getChildren());
+    md.destroy();
+    this.transformer.forceUpdate();
+  }
+
+  /** Abre um campo para escrever (Markdown). Sem item, cria um texto novo em `at`. */
+  editText(item: Konva.Group | null, at?: { x: number; y: number }) {
+    const group =
+      item ??
+      new Konva.Group({
+        x: at!.x, y: at!.y, kind: "text", markdown: "",
+        fontSize: Math.max(16, this.settings.size * 3), color: this.settings.color, font: this.settings.font,
       });
-    if (!node) this.layer.add(text); // precisa estar no quadro para calcular a posição
-    const pos = text.getAbsolutePosition();
+    if (!item) this.layer.add(group); // precisa estar no quadro para calcular a posição
+    const a = group.getAttrs() as TextAttrs;
+    const pos = group.getAbsolutePosition();
     const rect = this.stage.container().getBoundingClientRect();
     const area = document.createElement("textarea");
     area.className = "text-editor";
-    area.value = text.text();
+    area.value = a.markdown;
+    area.spellcheck = false;
     Object.assign(area.style, {
       left: `${rect.left + pos.x}px`,
       top: `${rect.top + pos.y}px`,
-      fontSize: `${text.fontSize() * scale}px`,
-      lineHeight: String(text.lineHeight()),
-      color: String(text.fill()),
-      transform: `rotate(${text.getAbsoluteRotation()}deg)`,
+      fontSize: `${a.fontSize * group.getAbsoluteScale().x}px`,
+      lineHeight: "1.35",
+      color: a.color,
+      fontFamily: FONT_CSS[a.font],
+      transform: `rotate(${group.getAbsoluteRotation()}deg)`,
     });
-    text.hide();
+    group.hide();
     document.body.append(area);
     const fit = () => {
       area.style.height = "auto";
@@ -308,22 +325,24 @@ export class Board {
       done = true;
       const value = area.value.replace(/\s+$/, "");
       area.remove();
-      const previous = text.text();
+      const previous = a.markdown;
+      group.show();
       if (!value) {
-        text.text(previous);
-        text.show();
-        if (node) this.removeWithUndo(node);
-        else text.destroy();
+        if (item) this.removeWithUndo(item);
+        else group.destroy();
         this.select(null);
         return;
       }
-      text.text(value);
-      text.show();
-      if (!node) {
-        text.remove();
-        this.addItem(text);
+      const set = (md: string) => {
+        group.setAttr("markdown", md);
+        this.drawText(group);
+      };
+      set(value);
+      if (!item) {
+        group.remove();
+        this.addItem(group);
       } else if (previous !== value) {
-        this.record({ undo: () => text.text(previous), redo: () => text.text(value) });
+        this.record({ undo: () => set(previous), redo: () => set(value) });
       }
       this.layer.batchDraw();
     };
@@ -334,6 +353,20 @@ export class Board {
         area.blur();
       }
     });
+  }
+
+  /** Muda cor ou fonte do texto selecionado (com desfazer). */
+  restyleSelected(patch: Partial<Pick<TextAttrs, "color" | "font">>) {
+    const g = this.selected;
+    if (!isTextItem(g)) return;
+    const before = { color: g.getAttr("color") as string, font: g.getAttr("font") as FontKind };
+    const after = { ...before, ...patch };
+    const apply = (v: typeof before) => {
+      g.setAttrs(v);
+      this.drawText(g);
+    };
+    apply(after);
+    this.record({ undo: () => apply(before), redo: () => apply(after) });
   }
 
   // ---------- snapping ----------
@@ -411,12 +444,19 @@ export class Board {
 
   private async fillCard(group: Konva.Group, content: DropContent) {
     const inner = CARD_WIDTH - PADDING * 2;
-    const parts: Konva.Shape[] = [];
+    const parts: (Konva.Shape | Konva.Group)[] = [];
     let y = PADDING;
-    const add = (shape: Konva.Shape, gap: number) => {
+    const add = (shape: Konva.Shape | Konva.Group, gap: number, height = shape.height()) => {
       parts.push(shape);
-      y += shape.height() + gap;
+      y += height + gap;
     };
+    const md = (text: string, fontSize: number, color = "#1e1e1e") => {
+      const r = renderMarkdown(text, { width: inner, fontSize, color, font });
+      r.group.position({ x: PADDING, y });
+      add(r.group, 6, r.height);
+    };
+    const font = (content.font as FontKind | undefined) ?? this.settings.font;
+    content.font = font;
     const image = (el: HTMLImageElement, maxH = Infinity) => {
       const h = Math.min(maxH, (el.naturalHeight / el.naturalWidth) * inner);
       // Recorta pelo centro quando a imagem é mais alta que o limite.
@@ -433,23 +473,23 @@ export class Board {
     }
 
     if (content.text) {
-      add(new Konva.Text({ x: PADDING, y, width: inner, text: content.text, fontSize: 15, lineHeight: 1.35, fill: "#1e1e1e" }), 8);
+      md(content.text, 16);
     }
 
     const previewed = new Set((content.previews ?? []).map((p) => p.url));
     for (const p of content.previews ?? []) {
       const el = p.image ? await loadImage(p.image) : null;
       if (el) add(image(el, 160), 6);
-      add(new Konva.Text({ x: PADDING, y, width: inner, text: p.title, fontSize: 14, fontStyle: "bold", lineHeight: 1.3, fill: "#1e1e1e", height: undefined, wrap: "word", ellipsis: true }), 4);
+      add(new Konva.Text({ x: PADDING, y, width: inner, text: p.title, fontSize: 15, fontStyle: "bold", fontFamily: FONT_CSS[font], lineHeight: 1.3, fill: "#1e1e1e", wrap: "word" }), 4);
       if (p.description) {
-        add(new Konva.Text({ x: PADDING, y, width: inner, height: 13 * 1.35 * 3, text: p.description, fontSize: 13, lineHeight: 1.35, fill: "#6b6b6b", ellipsis: true }), 4);
+        add(new Konva.Text({ x: PADDING, y, width: inner, height: 13 * 1.35 * 3, text: p.description, fontSize: 13, fontFamily: FONT_CSS[font], lineHeight: 1.35, fill: "#6b6b6b", ellipsis: true }), 4);
       }
-      add(new Konva.Text({ x: PADDING, y, width: inner, text: p.site, fontSize: 12, fill: "#6965db", url: p.url } as Konva.TextConfig), 10);
+      add(new Konva.Text({ x: PADDING, y, width: inner, text: p.site, fontSize: 12, fontFamily: FONT_CSS[font], fill: "#6965db", url: p.url } as Konva.TextConfig), 10);
     }
 
     for (const url of content.urls) {
       if (previewed.has(url)) continue;
-      add(new Konva.Text({ x: PADDING, y, width: inner, text: url, fontSize: 13, fill: "#6965db", textDecoration: "underline" }), 6);
+      add(new Konva.Text({ x: PADDING, y, width: inner, text: url, fontSize: 13, fontFamily: FONT_CSS[font], fill: "#6965db", textDecoration: "underline" }), 6);
     }
 
     if (parts.length === 0) return false;
@@ -490,7 +530,7 @@ export class Board {
     if (!node) return null;
     const content: DropContent =
       (node.getAttr("content") as DropContent | undefined) ??
-      (node instanceof Konva.Text ? { text: node.text(), urls: [], images: [] } : { text: "", urls: [], images: [] });
+      (isTextItem(node) ? { text: node.getAttr("markdown") as string, urls: [], images: [] } : { text: "", urls: [], images: [] });
 
     // Imagens do cartão; para traços, o próprio desenho vira imagem.
     const imgs: Konva.Node[] =
@@ -554,6 +594,17 @@ interface Step {
 
 type Pose = { x: number; y: number; scaleX: number; scaleY: number; rotation: number };
 const pose = (n: Konva.Node): Pose => ({ x: n.x(), y: n.y(), scaleX: n.scaleX(), scaleY: n.scaleY(), rotation: n.rotation() });
+
+interface TextAttrs {
+  markdown: string;
+  fontSize: number;
+  color: string;
+  font: FontKind;
+}
+
+function isTextItem(n: Konva.Node | null | undefined): n is Konva.Group {
+  return !!n && n instanceof Konva.Group && n.getAttr("kind") === "text";
+}
 
 function itemOf(node: Konva.Node): Konva.Node | null {
   let n: Konva.Node | null = node;

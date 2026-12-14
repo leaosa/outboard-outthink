@@ -82,6 +82,17 @@ Para lançar uma versão: atualize a versão em `package.json`,
 `src-tauri/tauri.conf.json` e `src-tauri/Cargo.toml`, crie a tag `vX.Y.Z` e
 publique o rascunho de release que o workflow cria.
 
+## Textos e Markdown
+
+Textos digitados (ferramenta T) e cartões aceitam Markdown simples: títulos,
+**negrito**, *itálico*, ~~riscado~~, `código`, links, listas, listas de
+tarefas, citações e linha. A formatação que vem do WhatsApp (negrito, itálico,
+riscado, listas) é convertida automaticamente. A fonte padrão é a manuscrita,
+e dá para trocar no menu (Manuscrita, Normal, Código).
+
 ## Licença
 
 GPL-3.0. Veja [LICENSE](LICENSE).
+
+A fonte Excalifont, do projeto Excalidraw, é distribuída sem modificações sob a
+SIL Open Font License 1.1 (veja `public/fonts/excalifont/OFL.txt`).

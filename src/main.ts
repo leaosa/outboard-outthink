@@ -1,10 +1,12 @@
 import { Board, isTyping } from "./board";
+import { loadFonts } from "./markdown";
 import { setupMenu } from "./menu";
 import { setupTitlebar } from "./titlebar";
 import { checkForUpdate } from "./updates";
 import { getPreview } from "./preview";
 import { interpretDrop, readDrop, serializeReports, type DropContent, type DropReport } from "./drop";
 
+await loadFonts(); // medir textos só depois que a fonte manuscrita carregar
 const board = new Board(document.querySelector<HTMLDivElement>("#board")!);
 const overlay = document.querySelector<HTMLDivElement>("#drop-overlay")!;
 const inspector = document.querySelector<HTMLElement>("#inspector")!;

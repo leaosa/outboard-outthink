@@ -5,6 +5,7 @@
 import { checkForUpdate } from "./updates";
 import { setTitlebarVisible, titlebarVisible } from "./titlebar";
 import { isTyping, type Board, type BrushType, type Tool } from "./board";
+import type { FontKind } from "./markdown";
 
 const COLORS = ["#1e1e1e", "#e03131", "#f08c00", "#2f9e44", "#1971c2", "#9c36b5", "#ffd43b", "#ffffff"];
 
@@ -105,6 +106,17 @@ export function setupMenu(board: Board, toggleInspector: () => void) {
       ),
     );
 
+    section("Fonte");
+    const fontNames: Record<FontKind, string> = { hand: "Manuscrita", normal: "Normal", code: "Código" };
+    row(
+      (["hand", "normal", "code"] as FontKind[]).map((f) =>
+        chip(fontNames[f], s.font === f, () => {
+          board.update({ font: f });
+          board.restyleSelected({ font: f });
+        }, ""),
+      ),
+    );
+
     section(`Tamanho: ${s.size}px`);
     const range = document.createElement("input");
     range.type = "range";
@@ -113,7 +125,7 @@ export function setupMenu(board: Board, toggleInspector: () => void) {
     range.value = String(s.size);
     range.addEventListener("input", () => {
       board.update({ size: Number(range.value) });
-      menu.querySelectorAll(".menu-section")[2].textContent = `Tamanho: ${range.value}px`;
+      menu.querySelectorAll(".menu-section")[3].textContent = `Tamanho: ${range.value}px`;
     });
     menu.append(range);
 
@@ -128,6 +140,7 @@ export function setupMenu(board: Board, toggleInspector: () => void) {
       b.title = c;
       b.addEventListener("click", () => {
         board.update({ color: c });
+        board.restyleSelected({ color: c });
         build(onItem);
       });
       colors.append(b);
@@ -137,6 +150,7 @@ export function setupMenu(board: Board, toggleInspector: () => void) {
     custom.value = s.color;
     custom.title = "Outra cor";
     custom.addEventListener("input", () => board.update({ color: custom.value }));
+    custom.addEventListener("change", () => board.restyleSelected({ color: custom.value }));
     colors.append(custom);
     menu.append(colors);
 
@@ -173,7 +187,7 @@ export function setupMenu(board: Board, toggleInspector: () => void) {
     b.type = "button";
     b.className = "chip" + (active ? " active" : "");
     b.textContent = label;
-    b.title = `Atalho: ${key}`;
+    if (key) b.title = `Atalho: ${key}`;
     b.addEventListener("click", () => {
       run();
       close();

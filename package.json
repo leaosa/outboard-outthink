@@ -12,6 +12,7 @@
   "dependencies": {
     "@tauri-apps/api": "^2",
     "konva": "^10",
+    "marked": "^18.4.1",
     "perfect-freehand": "^1.2.3"
   },
   "devDependencies": {

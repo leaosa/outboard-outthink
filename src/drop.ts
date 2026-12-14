@@ -31,6 +31,8 @@ export interface DropContent {
   images: { src: string; name?: string }[];
   /** Prévias dos links, preenchidas depois que a página responde. */
   previews?: LinkPreview[];
+  /** Fonte do cartão, guardada para não mudar quando a prévia chegar. */
+  font?: string;
 }
 
 export function readDrop(dt: DataTransfer, source: DropReport["source"]): DropReport {
@@ -96,6 +98,11 @@ export function interpretDrop(report: DropReport): DropContent {
         }
       });
     }
+    // HTML formatado (WhatsApp, navegador) vira Markdown, mantendo negrito, listas etc.
+    if (doc.body.querySelector("strong, b, em, i, del, s, strike, code, ul, ol, blockquote, h1, h2, h3, a")) {
+      const md = htmlToMarkdown(doc.body);
+      if (md.trim()) text = md;
+    }
     if (!text) text = doc.body.innerText ?? doc.body.textContent ?? "";
   }
 
@@ -111,6 +118,68 @@ export function interpretDrop(report: DropReport): DropContent {
   if (urls.size === 1 && text.trim() === [...urls][0]) text = "";
 
   return { text: text.replace(/\r\n/g, "\n").trim(), urls: [...urls], images };
+}
+
+/** Converte HTML simples em Markdown. Pensado para o HTML que o WhatsApp manda. */
+export function htmlToMarkdown(root: Element): string {
+  const BLOCK = new Set(["P", "DIV", "LI", "H1", "H2", "H3", "H4", "BLOCKQUOTE", "UL", "OL", "PRE", "TR"]);
+  const isBlock = (el: Element) =>
+    BLOCK.has(el.tagName) || /display:\s*block/i.test(el.getAttribute("style") ?? "");
+
+  const walk = (node: Node, ctx: { list?: "ul" | "ol"; index?: number }): string => {
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
+    if (!(node instanceof Element)) return "";
+    const tag = node.tagName;
+    if (tag === "BR") return "\n";
+    if (tag === "IMG" || tag === "SCRIPT" || tag === "STYLE") return "";
+
+    const inner = (c = ctx) => Array.from(node.childNodes).map((n) => walk(n, c)).join("");
+    const wrap = (mark: string) => {
+      const t = inner();
+      // O marcador vai colado no texto: "**negrito** " e não "** negrito **".
+      const m = t.match(/^(\s*)([\s\S]*?)(\s*)$/)!;
+      return m[2] ? `${m[1]}${mark}${m[2]}${mark}${m[3]}` : t;
+    };
+
+    switch (tag) {
+      case "STRONG": case "B": return wrap("**");
+      case "EM": case "I": return wrap("*");
+      case "DEL": case "S": case "STRIKE": return wrap("~~");
+      case "CODE": return node.parentElement?.tagName === "PRE" ? inner() : "`" + inner() + "`";
+      case "PRE": return "\n```\n" + inner().replace(/\n$/, "") + "\n```\n";
+      case "A": {
+        const href = node.getAttribute("href") ?? "";
+        const t = inner().trim();
+        if (!/^https?:/i.test(href)) return inner();
+        return !t || t === href ? href : `[${t}](${href})`;
+      }
+      case "H1": return "\n# " + inner().trim() + "\n";
+      case "H2": return "\n## " + inner().trim() + "\n";
+      case "H3": case "H4": return "\n### " + inner().trim() + "\n";
+      case "UL": case "OL": {
+        let i = 0;
+        const kind = tag === "UL" ? "ul" : "ol";
+        const items = Array.from(node.children)
+          .filter((c) => c.tagName === "LI")
+          .map((li) => walk(li, { list: kind, index: ++i }));
+        return "\n" + items.join("") + "\n";
+      }
+      case "LI": {
+        const marker = ctx.list === "ol" ? `${ctx.index ?? 1}. ` : "- ";
+        return marker + inner({}).trim().replace(/\n+/g, " ") + "\n";
+      }
+      case "BLOCKQUOTE":
+        return "\n" + inner().trim().split("\n").map((l) => "> " + l).join("\n") + "\n";
+    }
+    const t = inner();
+    return isBlock(node) && !t.endsWith("\n") ? t + "\n" : t;
+  };
+
+  return walk(root, {})
+    .replace(/\u00a0/g, " ")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 /** Versão do relatório sem URLs locais, para copiar e colar. */
