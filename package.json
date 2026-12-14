@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
+    "gifuct-js": "^2.1.2",
     "konva": "^10",
     "marked": "^18.4.1",
     "perfect-freehand": "^1.2.3"

@@ -1,6 +1,7 @@
 import Konva from "konva";
 import { getStroke } from "perfect-freehand";
 import type { DropContent } from "./drop";
+import { animateGif, isGif } from "./gif";
 import { FONT_FAMILIES as FONT_CSS, renderMarkdown, type FontKind } from "./markdown";
 
 const CARD_WIDTH = 280;
@@ -42,6 +43,7 @@ export class Board {
   private selected: Konva.Node | null = null;
   private drawing: { node: Konva.Path; points: number[][] } | null = null;
   private spaceDown = false;
+  private editing = false;
   private undoStack: Step[] = [];
   private redoStack: Step[] = [];
 
@@ -104,8 +106,8 @@ export class Board {
       if (tool === "draw") return this.startStroke();
       if (tool === "text") {
         e.evt.preventDefault(); // não deixa o canvas roubar o foco do campo de texto
-        const hit = itemOf(e.target);
-        if (isTextItem(hit)) return this.editText(hit);
+        // Em cima de um item: arrastar move, clicar sem arrastar edita (evento click abaixo).
+        if (itemOf(e.target)) return;
         const p = this.stage.getRelativePointerPosition();
         if (p) this.editText(null, p);
         return;
@@ -116,6 +118,11 @@ export class Board {
     });
     this.stage.on("pointermove", () => this.extendStroke());
     this.stage.on("pointerup pointerleave", () => this.endStroke());
+
+    this.stage.on("click tap", (e) => {
+      const item = itemOf(e.target);
+      if (this.settings.tool === "text" && isTextItem(item)) this.editText(item);
+    });
 
     this.stage.on("dblclick dbltap", (e) => {
       const item = itemOf(e.target);
@@ -142,8 +149,10 @@ export class Board {
 
   private updateDraggable() {
     const select = this.settings.tool === "select";
+    // Itens podem ser arrastados com selecionar e com texto; só o desenho não move nada.
+    const movable = this.settings.tool !== "draw" && !this.spaceDown;
     this.stage.draggable(select || this.spaceDown);
-    this.items().forEach((n) => n.draggable(select && !this.spaceDown));
+    this.items().forEach((n) => n.draggable(movable));
   }
 
   private items() {
@@ -154,7 +163,7 @@ export class Board {
   private addItem(item: Konva.Group | Konva.Shape) {
     const node = item as Konva.Node;
     node.addName("item");
-    node.draggable(this.settings.tool === "select");
+    node.draggable(this.settings.tool !== "draw");
     let before: Pose | null = null;
     let z = 0;
     node.on("dragstart", () => {
@@ -284,6 +293,8 @@ export class Board {
 
   /** Abre um campo para escrever (Markdown). Sem item, cria um texto novo em `at`. */
   editText(item: Konva.Group | null, at?: { x: number; y: number }) {
+    if (this.editing) return;
+    this.editing = true;
     const group =
       item ??
       new Konva.Group({
@@ -323,6 +334,7 @@ export class Board {
     const commit = () => {
       if (done) return;
       done = true;
+      this.editing = false;
       const value = area.value.replace(/\s+$/, "");
       area.remove();
       const previous = a.markdown;
@@ -341,6 +353,9 @@ export class Board {
       if (!item) {
         group.remove();
         this.addItem(group);
+        // Como no Excalidraw: terminou o texto, volta para selecionar com ele marcado.
+        this.setTool("select");
+        this.select(group);
       } else if (previous !== value) {
         this.record({ undo: () => set(previous), redo: () => set(value) });
       }
@@ -469,7 +484,13 @@ export class Board {
 
     for (const img of content.images) {
       const el = await loadImage(img.src);
-      if (el) add(image(el), 8);
+      if (!el) continue;
+      const node = image(el);
+      if (isGif(img.src, img.type)) {
+        node.crop(undefined as unknown as Konva.IRect); // GIF ocupa a área toda, sem recorte
+        animateGif(node, img.src);
+      }
+      add(node, 8);
     }
 
     if (content.text) {
@@ -488,7 +509,7 @@ export class Board {
     }
 
     for (const url of content.urls) {
-      if (previewed.has(url)) continue;
+      if (previewed.has(url) || content.text.includes(url)) continue; // o link já aparece no texto
       add(new Konva.Text({ x: PADDING, y, width: inner, text: url, fontSize: 13, fontFamily: FONT_CSS[font], fill: "#6965db", textDecoration: "underline" }), 6);
     }
 

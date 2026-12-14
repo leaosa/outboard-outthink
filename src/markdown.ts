@@ -148,6 +148,24 @@ class Layout {
 
     for (const run of list) {
       const parts = run.text.split(/(\n|\s+)/).filter((p) => p !== "");
+      // Palavras maiores que a largura (ex.: links longos) são quebradas em pedaços.
+      if (width !== undefined) {
+        for (let i = 0; i < parts.length; i++) {
+          if (measure(parts[i], run, size, this.style.font) <= width) continue;
+          const chunks: string[] = [];
+          let cur = "";
+          for (const ch of parts[i]) {
+            if (cur && measure(cur + ch, run, size, this.style.font) > width) {
+              chunks.push(cur);
+              cur = "";
+            }
+            cur += ch;
+          }
+          if (cur) chunks.push(cur);
+          parts.splice(i, 1, ...chunks);
+          i += chunks.length - 1;
+        }
+      }
       for (const part of parts) {
         if (part === "\n") {
           flush();

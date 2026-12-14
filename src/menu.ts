@@ -6,6 +6,7 @@ import { checkForUpdate } from "./updates";
 import { setTitlebarVisible, titlebarVisible } from "./titlebar";
 import { isTyping, type Board, type BrushType, type Tool } from "./board";
 import type { FontKind } from "./markdown";
+import { icon, type IconName } from "./icons";
 
 const COLORS = ["#1e1e1e", "#e03131", "#f08c00", "#2f9e44", "#1971c2", "#9c36b5", "#ffd43b", "#ffffff"];
 
@@ -63,7 +64,7 @@ export function setupMenu(board: Board, toggleInspector: () => void) {
     const dot = document.createElement("span");
     dot.className = "swatch";
     dot.style.background = s.color;
-    status.append(dot, `${toolNames[s.tool]}${extra}${s.snap ? " · snapping" : ""} · clique direito para opções`);
+    status.append(icon(s.tool === "draw" ? s.brush : s.tool), dot, `${toolNames[s.tool]}${extra}${s.snap ? " · snapping" : ""} · clique direito para opções`);
   };
   board.onChange = renderStatus;
   renderStatus();
@@ -85,39 +86,39 @@ export function setupMenu(board: Board, toggleInspector: () => void) {
     const s = board.settings;
 
     if (onItem) {
-      action("Copiar", "Ctrl+C", () => document.execCommand("copy"));
-      action("Trazer para frente", "Ctrl+Shift+↑", () => board.bringToFront());
-      action("Enviar para trás", "Ctrl+Shift+↓", () => board.sendToBack());
-      action("Apagar", "Delete", () => board.deleteSelected());
+      action("Copiar", "Ctrl+C", () => document.execCommand("copy"), "copy");
+      action("Trazer para frente", "Ctrl+Shift+↑", () => board.bringToFront(), "front");
+      action("Enviar para trás", "Ctrl+Shift+↓", () => board.sendToBack(), "back");
+      action("Apagar", "Delete", () => board.deleteSelected(), "trash");
       separator();
     }
 
-    section("Ferramenta");
+    section("Ferramenta", "select");
     row(
       (["select", "text", "draw"] as Tool[]).map((t) =>
-        chip(toolNames[t], s.tool === t, () => board.setTool(t), t === "select" ? "V" : t === "text" ? "T" : "D"),
+        chip(toolNames[t], s.tool === t, () => board.setTool(t), t === "select" ? "V" : t === "text" ? "T" : "D", t),
       ),
     );
 
-    section("Pincel");
+    section("Pincel", "draw");
     row(
       (["caneta", "marcador", "marca-texto"] as BrushType[]).map((b, i) =>
-        chip(brushNames[b], s.brush === b, () => board.update({ brush: b }), String(i + 1)),
+        chip(brushNames[b], s.brush === b, () => board.update({ brush: b }), String(i + 1), b),
       ),
     );
 
-    section("Fonte");
+    section("Fonte", "text");
     const fontNames: Record<FontKind, string> = { hand: "Manuscrita", normal: "Normal", code: "Código" };
     row(
       (["hand", "normal", "code"] as FontKind[]).map((f) =>
         chip(fontNames[f], s.font === f, () => {
           board.update({ font: f });
           board.restyleSelected({ font: f });
-        }, ""),
+        }, "", f),
       ),
     );
 
-    section(`Tamanho: ${s.size}px`);
+    section(`Tamanho: ${s.size}px`, "size");
     const range = document.createElement("input");
     range.type = "range";
     range.min = "1";
@@ -125,11 +126,11 @@ export function setupMenu(board: Board, toggleInspector: () => void) {
     range.value = String(s.size);
     range.addEventListener("input", () => {
       board.update({ size: Number(range.value) });
-      menu.querySelectorAll(".menu-section")[3].textContent = `Tamanho: ${range.value}px`;
+      menu.querySelectorAll(".menu-section span:last-child")[3].textContent = `Tamanho: ${range.value}px`;
     });
     menu.append(range);
 
-    section("Cor");
+    section("Cor", "color");
     const colors = document.createElement("div");
     colors.className = "menu-row";
     for (const c of COLORS) {
@@ -155,22 +156,25 @@ export function setupMenu(board: Board, toggleInspector: () => void) {
     menu.append(colors);
 
     separator();
-    action("Desfazer", "Ctrl+Z", () => board.undo());
-    action("Refazer", "Ctrl+Shift+Z", () => board.redo());
-    toggle("Barra de título", "", titlebarVisible(), () => setTitlebarVisible(!titlebarVisible()));
-    toggle("Snapping", "G", s.snap, () => board.update({ snap: !board.settings.snap }));
+    action("Desfazer", "Ctrl+Z", () => board.undo(), "undo");
+    action("Refazer", "Ctrl+Shift+Z", () => board.redo(), "redo");
+    toggle("Barra de título", "", titlebarVisible(), () => setTitlebarVisible(!titlebarVisible()), "titlebar");
+    toggle("Snapping", "G", s.snap, () => board.update({ snap: !board.settings.snap }), "snap");
     toggle("Prévia de links", "L", s.linkPreview, () =>
-      board.update({ linkPreview: !board.settings.linkPreview }),
+      board.update({ linkPreview: !board.settings.linkPreview }), "link",
     );
-    action("Inspetor de arrasto", "I", toggleInspector);
-    action("Atalhos de teclado", "?", showShortcuts);
-    action("Procurar atualizações", "", () => void checkForUpdate(true));
+    action("Inspetor de arrasto", "I", toggleInspector, "inspector");
+    action("Atalhos de teclado", "?", showShortcuts, "keyboard");
+    action("Procurar atualizações", "", () => void checkForUpdate(true), "update");
   }
 
-  function section(text: string) {
+  function section(text: string, ic?: IconName) {
     const el = document.createElement("div");
     el.className = "menu-section";
-    el.textContent = text;
+    if (ic) el.append(icon(ic));
+    const t = document.createElement("span");
+    t.textContent = text;
+    el.append(t);
     menu.append(el);
   }
   function separator() {
@@ -182,11 +186,12 @@ export function setupMenu(board: Board, toggleInspector: () => void) {
     el.append(...children);
     menu.append(el);
   }
-  function chip(label: string, active: boolean, run: () => void, key: string) {
+  function chip(label: string, active: boolean, run: () => void, key: string, ic?: IconName) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "chip" + (active ? " active" : "");
-    b.textContent = label;
+    if (ic) b.append(icon(ic));
+    b.append(label);
     if (key) b.title = `Atalho: ${key}`;
     b.addEventListener("click", () => {
       run();
@@ -194,12 +199,14 @@ export function setupMenu(board: Board, toggleInspector: () => void) {
     });
     return b;
   }
-  function action(label: string, keys: string, run: () => void) {
+  function action(label: string, keys: string, run: () => void, ic?: IconName) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "menu-item";
     const l = document.createElement("span");
-    l.textContent = label;
+    l.className = "menu-label";
+    if (ic) l.append(icon(ic));
+    l.append(label);
     b.append(l);
     if (keys) {
       const k = document.createElement("kbd");
@@ -212,14 +219,16 @@ export function setupMenu(board: Board, toggleInspector: () => void) {
     });
     menu.append(b);
   }
-  function toggle(label: string, keys: string, on: boolean, run: () => void) {
+  function toggle(label: string, keys: string, on: boolean, run: () => void, ic?: IconName) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "menu-item";
     b.setAttribute("role", "switch");
     b.setAttribute("aria-checked", String(on));
     const l = document.createElement("span");
-    l.textContent = label;
+    l.className = "menu-label";
+    if (ic) l.append(icon(ic));
+    l.append(label);
     const right = document.createElement("span");
     right.className = "menu-right";
     if (keys) {

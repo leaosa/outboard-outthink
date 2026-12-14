@@ -28,7 +28,7 @@ export interface DropReport {
 export interface DropContent {
   text: string;
   urls: string[];
-  images: { src: string; name?: string }[];
+  images: { src: string; name?: string; type?: string }[];
   /** Prévias dos links, preenchidas depois que a página responde. */
   previews?: LinkPreview[];
   /** Fonte do cartão, guardada para não mudar quando a prévia chegar. */
@@ -78,7 +78,7 @@ export function interpretDrop(report: DropReport): DropContent {
 
   // Arquivos de imagem têm prioridade: são a imagem original, sem duplicar.
   for (const f of report.files) {
-    if (f.objectUrl) images.push({ src: f.objectUrl, name: f.name });
+    if (f.objectUrl) images.push({ src: f.objectUrl, name: f.name, type: f.type });
   }
 
   if (html) {
