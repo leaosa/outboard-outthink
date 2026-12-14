@@ -1,0 +1,252 @@
+/**
+ * Menu de contexto (clique direito) e atalhos de teclado.
+ * Todas as opções ficam aqui para a interface do quadro continuar limpa.
+ */
+import { isTyping, type Board, type BrushType, type Tool } from "./board";
+
+const COLORS = ["#1e1e1e", "#e03131", "#f08c00", "#2f9e44", "#1971c2", "#9c36b5", "#ffd43b", "#ffffff"];
+
+interface Shortcut {
+  keys: string;
+  label: string;
+}
+
+/** Lista única usada pelo menu, pela janela de atalhos e pelo tratamento de teclas. */
+export const SHORTCUTS: Shortcut[] = [
+  { keys: "V", label: "Ferramenta: selecionar e mover" },
+  { keys: "T", label: "Ferramenta: texto" },
+  { keys: "D", label: "Ferramenta: desenho livre" },
+  { keys: "1 / 2 / 3", label: "Pincel: caneta, marcador, marca-texto" },
+  { keys: "[ / ]", label: "Diminuir / aumentar o pincel" },
+  { keys: "G", label: "Ligar ou desligar o snapping" },
+  { keys: "Ctrl+C", label: "Copiar o item selecionado" },
+  { keys: "Ctrl+V", label: "Colar no quadro" },
+  { keys: "Delete", label: "Apagar o item selecionado" },
+  { keys: "Ctrl+Shift+↑ / ↓", label: "Trazer para frente / enviar para trás" },
+  { keys: "Duplo clique", label: "Editar um texto" },
+  { keys: "Ctrl+Enter / Esc", label: "Terminar de editar o texto" },
+  { keys: "Espaço + arrastar", label: "Mover o quadro com qualquer ferramenta" },
+  { keys: "Roda do mouse", label: "Zoom" },
+  { keys: "I", label: "Mostrar ou esconder o inspetor de arrasto" },
+  { keys: "?", label: "Esta lista de atalhos" },
+];
+
+export function setupMenu(board: Board, toggleInspector: () => void) {
+  const menu = document.createElement("div");
+  menu.className = "context-menu";
+  menu.hidden = true;
+  document.body.append(menu);
+
+  const status = document.createElement("div");
+  status.className = "status-pill";
+  document.body.append(status);
+
+  const close = () => (menu.hidden = true);
+  window.addEventListener("pointerdown", (e) => {
+    if (!menu.contains(e.target as Node)) close();
+  });
+  window.addEventListener("blur", close);
+
+  const toolNames: Record<Tool, string> = { select: "Selecionar", text: "Texto", draw: "Desenho" };
+  const brushNames: Record<BrushType, string> = { caneta: "Caneta", marcador: "Marcador", "marca-texto": "Marca-texto" };
+
+  const renderStatus = () => {
+    const s = board.settings;
+    const extra = s.tool === "draw" ? ` · ${brushNames[s.brush]} ${s.size}px` : "";
+    status.innerHTML = "";
+    const dot = document.createElement("span");
+    dot.className = "swatch";
+    dot.style.background = s.color;
+    status.append(dot, `${toolNames[s.tool]}${extra}${s.snap ? " · snapping" : ""} · clique direito para opções`);
+  };
+  board.onChange = renderStatus;
+  renderStatus();
+
+  window.addEventListener("contextmenu", (e) => {
+    if (isTyping(e.target) || (e.target instanceof Element && e.target.closest(".inspector"))) return;
+    e.preventDefault();
+    const item = board.selectAt(e.clientX, e.clientY);
+    build(item !== null);
+    menu.hidden = false;
+    // Mantém o menu dentro da janela.
+    const { width, height } = menu.getBoundingClientRect();
+    menu.style.left = `${Math.min(e.clientX, window.innerWidth - width - 8)}px`;
+    menu.style.top = `${Math.min(e.clientY, window.innerHeight - height - 8)}px`;
+  });
+
+  function build(onItem: boolean) {
+    menu.replaceChildren();
+    const s = board.settings;
+
+    if (onItem) {
+      action("Copiar", "Ctrl+C", () => document.execCommand("copy"));
+      action("Trazer para frente", "Ctrl+Shift+↑", () => board.bringToFront());
+      action("Enviar para trás", "Ctrl+Shift+↓", () => board.sendToBack());
+      action("Apagar", "Delete", () => board.deleteSelected());
+      separator();
+    }
+
+    section("Ferramenta");
+    row(
+      (["select", "text", "draw"] as Tool[]).map((t) =>
+        chip(toolNames[t], s.tool === t, () => board.setTool(t), t === "select" ? "V" : t === "text" ? "T" : "D"),
+      ),
+    );
+
+    section("Pincel");
+    row(
+      (["caneta", "marcador", "marca-texto"] as BrushType[]).map((b, i) =>
+        chip(brushNames[b], s.brush === b, () => board.update({ brush: b }), String(i + 1)),
+      ),
+    );
+
+    section(`Tamanho: ${s.size}px`);
+    const range = document.createElement("input");
+    range.type = "range";
+    range.min = "1";
+    range.max = "48";
+    range.value = String(s.size);
+    range.addEventListener("input", () => {
+      board.update({ size: Number(range.value) });
+      menu.querySelectorAll(".menu-section")[2].textContent = `Tamanho: ${range.value}px`;
+    });
+    menu.append(range);
+
+    section("Cor");
+    const colors = document.createElement("div");
+    colors.className = "menu-row";
+    for (const c of COLORS) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "swatch-button" + (s.color === c ? " active" : "");
+      b.style.background = c;
+      b.title = c;
+      b.addEventListener("click", () => {
+        board.update({ color: c });
+        build(onItem);
+      });
+      colors.append(b);
+    }
+    const custom = document.createElement("input");
+    custom.type = "color";
+    custom.value = s.color;
+    custom.title = "Outra cor";
+    custom.addEventListener("input", () => board.update({ color: custom.value }));
+    colors.append(custom);
+    menu.append(colors);
+
+    separator();
+    toggle("Snapping (grade e alinhamento)", "G", s.snap, () => board.update({ snap: !board.settings.snap }));
+    action("Inspetor de arrasto", "I", toggleInspector);
+    action("Atalhos de teclado", "?", showShortcuts);
+  }
+
+  function section(text: string) {
+    const el = document.createElement("div");
+    el.className = "menu-section";
+    el.textContent = text;
+    menu.append(el);
+  }
+  function separator() {
+    menu.append(document.createElement("hr"));
+  }
+  function row(children: HTMLElement[]) {
+    const el = document.createElement("div");
+    el.className = "menu-row";
+    el.append(...children);
+    menu.append(el);
+  }
+  function chip(label: string, active: boolean, run: () => void, key: string) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip" + (active ? " active" : "");
+    b.textContent = label;
+    b.title = `Atalho: ${key}`;
+    b.addEventListener("click", () => {
+      run();
+      close();
+    });
+    return b;
+  }
+  function action(label: string, keys: string, run: () => void) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "menu-item";
+    const l = document.createElement("span");
+    l.textContent = label;
+    const k = document.createElement("kbd");
+    k.textContent = keys;
+    b.append(l, k);
+    b.addEventListener("click", () => {
+      close();
+      run();
+    });
+    menu.append(b);
+  }
+  function toggle(label: string, keys: string, on: boolean, run: () => void) {
+    action(`${on ? "✓ " : ""}${label}`, keys, run);
+  }
+
+  // ---------- janela de atalhos ----------
+  const dialog = document.createElement("div");
+  dialog.className = "shortcuts";
+  dialog.hidden = true;
+  const card = document.createElement("div");
+  card.className = "shortcuts-card";
+  const title = document.createElement("strong");
+  title.textContent = "Atalhos de teclado";
+  const table = document.createElement("table");
+  for (const s of SHORTCUTS) {
+    const tr = table.insertRow();
+    const k = document.createElement("kbd");
+    k.textContent = s.keys;
+    tr.insertCell().append(k);
+    tr.insertCell().textContent = s.label;
+  }
+  const ok = document.createElement("button");
+  ok.type = "button";
+  ok.textContent = "Fechar";
+  ok.addEventListener("click", () => (dialog.hidden = true));
+  card.append(title, table, ok);
+  dialog.append(card);
+  dialog.addEventListener("pointerdown", (e) => {
+    if (e.target === dialog) dialog.hidden = true;
+  });
+  document.body.append(dialog);
+  function showShortcuts() {
+    dialog.hidden = false;
+  }
+
+  // ---------- teclas ----------
+  window.addEventListener("keydown", (e) => {
+    if (isTyping(e.target)) return;
+    const ctrl = e.ctrlKey || e.metaKey;
+    if (e.key === "Escape") {
+      close();
+      dialog.hidden = true;
+      board.select(null);
+      return;
+    }
+    if (ctrl && e.shiftKey && e.key === "ArrowUp") return void board.bringToFront();
+    if (ctrl && e.shiftKey && e.key === "ArrowDown") return void board.sendToBack();
+    if (ctrl || e.altKey) return; // Ctrl+C / Ctrl+V ficam com os eventos copy e paste
+    const brushes: BrushType[] = ["caneta", "marcador", "marca-texto"];
+    switch (e.key) {
+      case "Delete":
+      case "Backspace":
+        board.deleteSelected();
+        break;
+      case "v": case "V": board.setTool("select"); break;
+      case "t": case "T": board.setTool("text"); break;
+      case "d": case "D": board.setTool("draw"); break;
+      case "1": case "2": case "3": board.update({ brush: brushes[Number(e.key) - 1] }); break;
+      case "[": board.update({ size: Math.max(1, board.settings.size - 1) }); break;
+      case "]": board.update({ size: Math.min(48, board.settings.size + 1) }); break;
+      case "g": case "G": board.update({ snap: !board.settings.snap }); break;
+      case "i": case "I": toggleInspector(); break;
+      case "?": showShortcuts(); break;
+      default: return;
+    }
+    e.preventDefault();
+  });
+}

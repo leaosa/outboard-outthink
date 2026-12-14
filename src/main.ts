@@ -1,4 +1,5 @@
-import { Board } from "./board";
+import { Board, isTyping } from "./board";
+import { setupMenu } from "./menu";
 import { checkForUpdate } from "./updates";
 import { interpretDrop, readDrop, serializeReports, type DropReport } from "./drop";
 
@@ -39,8 +40,7 @@ window.addEventListener("drop", (e) => {
 let lastPointer = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
 window.addEventListener("pointermove", (e) => (lastPointer = { x: e.clientX, y: e.clientY }));
 window.addEventListener("paste", (e) => {
-  const target = e.target as HTMLElement | null;
-  if (target?.closest("input, textarea, [contenteditable]")) return; // colar em campo de texto
+  if (isTyping(e.target)) return; // colar em campo de texto
   if (!e.clipboardData) return;
   e.preventDefault();
   const report = readDrop(e.clipboardData, "colar");
@@ -51,8 +51,7 @@ window.addEventListener("paste", (e) => {
 
 // Copiar (Ctrl+C) o cartão selecionado: texto, links e imagem.
 window.addEventListener("copy", (e) => {
-  const target = e.target as HTMLElement | null;
-  if (target?.closest("input, textarea, [contenteditable], .inspector")) return;
+  if (isTyping(e.target) || (e.target instanceof Element && e.target.closest(".inspector"))) return;
   const data = board.selectedForClipboard();
   if (!data || !e.clipboardData) return;
   e.preventDefault();
@@ -71,16 +70,7 @@ window.addEventListener("copy", (e) => {
   });
 });
 
-window.addEventListener("keydown", (e) => {
-  const target = e.target as HTMLElement | null;
-  if (target?.closest("input, textarea, [contenteditable]")) return;
-  if (e.key === "Delete" || e.key === "Backspace") board.deleteSelected();
-  if (e.key === "Escape") board.select(null);
-});
-
-document.querySelector("#toggle-inspector")!.addEventListener("click", () => {
-  inspector.classList.toggle("hidden");
-});
+setupMenu(board, () => inspector.classList.toggle("hidden"));
 document.querySelector("#clear-report")!.addEventListener("click", () => {
   reports.length = 0;
   list.replaceChildren();
@@ -127,3 +117,4 @@ function renderReport(r: DropReport) {
 }
 
 void checkForUpdate();
+document.querySelector("#close-inspector")!.addEventListener("click", () => inspector.classList.add("hidden"));

@@ -10,16 +10,11 @@
   <body>
     <div id="board"></div>
 
-    <header class="toolbar">
-      <strong>Outboard Outthink</strong>
-      <span class="hint">Arraste ou cole (Ctrl+V). Clique num cartão para selecionar, Ctrl+C copia, Delete apaga. Roda do mouse: zoom. Arrastar o fundo: mover.</span>
-      <button id="toggle-inspector" type="button">Inspetor de arrasto</button>
-    </header>
-
-    <aside id="inspector" class="inspector">
+    <aside id="inspector" class="inspector hidden">
       <div class="inspector-head">
         <strong>Inspetor de arrasto</strong>
         <div>
+          <button id="close-inspector" type="button">Fechar</button>
           <button id="copy-report" type="button">Copiar relatório</button>
           <button id="clear-report" type="button">Limpar</button>
         </div>

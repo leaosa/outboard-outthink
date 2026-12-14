@@ -15,6 +15,24 @@ Arraste imagens, textos e links (inclusive do WhatsApp) e organize tudo livremen
 3. **Formato de arquivo enxuto** – `.board` = zip com o JSON do quadro e as imagens em binário (WebP, deduplicadas), Ctrl+S para salvar (e Ctrl+Shift+S para salvar como), salvamento automático, exportação PNG e PDF.
 4. **Acabamento e v0.1** – fontes estilo mão (Excalifont, OFL), tema claro e escuro, atalhos, release.
 
+## Como usar
+
+A interface fica limpa: tudo está no **menu do clique direito** (ferramentas,
+pincel, tamanho, cor, snapping, inspetor de arrasto e a lista de atalhos).
+
+| Atalho | O que faz |
+| --- | --- |
+| V / T / D | Selecionar, texto, desenho livre |
+| 1 / 2 / 3 | Caneta, marcador, marca-texto |
+| [ / ] | Diminuir / aumentar o pincel |
+| G | Snapping (grade e alinhamento com outros itens) |
+| Ctrl+C / Ctrl+V | Copiar o item selecionado / colar no quadro |
+| Delete | Apagar o item selecionado |
+| Ctrl+Shift+↑ / ↓ | Trazer para frente / enviar para trás |
+| Duplo clique | Editar um texto |
+| Espaço + arrastar | Mover o quadro com qualquer ferramenta |
+| ? | Lista de atalhos |
+
 ## Por que Tauri
 
 A interface é web (HTML, CSS, TypeScript), como no Electron, mas o app usa o

@@ -11,7 +11,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
 
 #board { position: fixed; inset: 0; }
 
-.toolbar {
+.unused-toolbar {
   position: fixed; top: 12px; left: 12px; right: 12px;
   display: flex; align-items: center; gap: 12px;
   padding: 8px 12px; border-radius: 10px;
@@ -28,7 +28,7 @@ button {
 button:hover { border-color: var(--accent); color: var(--accent); }
 
 .inspector {
-  position: fixed; top: 64px; right: 12px; bottom: 12px; width: 420px;
+  position: fixed; top: 12px; right: 12px; bottom: 12px; width: 420px;
   display: flex; flex-direction: column;
   background: #fff; border-radius: 10px; padding: 12px;
   box-shadow: 0 1px 4px rgb(0 0 0 / 12%);
@@ -57,4 +57,46 @@ button:hover { border-color: var(--accent); color: var(--accent); }
   display: flex; align-items: center; gap: 10px;
   padding: 8px 12px; border-radius: 10px; background: #fff;
   box-shadow: 0 2px 10px rgb(0 0 0 / 15%); font-size: 13px;
+}
+
+.status-pill {
+  position: fixed; left: 12px; bottom: 12px; display: flex; align-items: center; gap: 8px;
+  padding: 6px 10px; border-radius: 999px; background: rgb(255 255 255 / 90%);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 12%); font-size: 12px; color: #6b6b6b; pointer-events: none;
+}
+.swatch { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #ccc; display: inline-block; }
+
+.context-menu {
+  position: fixed; z-index: 10; width: 260px; padding: 6px; border-radius: 10px; background: #fff;
+  box-shadow: 0 4px 18px rgb(0 0 0 / 18%); font-size: 13px; user-select: none;
+}
+.context-menu hr { border: 0; border-top: 1px solid #eee; margin: 6px 0; }
+.menu-section { color: #8a8a8a; font-size: 11px; margin: 6px 6px 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+.menu-row { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 4px; align-items: center; }
+.menu-item {
+  display: flex; justify-content: space-between; width: 100%; border: 0; background: none;
+  padding: 6px 8px; border-radius: 6px; text-align: left;
+}
+.menu-item:hover { background: #f1f0ff; color: inherit; }
+.context-menu input[type="range"] { width: calc(100% - 12px); margin: 0 6px; accent-color: var(--accent); }
+.context-menu input[type="color"] { width: 24px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
+.chip { padding: 3px 8px; font-size: 12px; }
+.chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.swatch-button { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1px solid #ccc; }
+.swatch-button.active { outline: 2px solid var(--accent); outline-offset: 1px; }
+kbd {
+  font-family: ui-monospace, monospace; font-size: 11px; color: #6b6b6b;
+  background: #f4f4f8; border-radius: 4px; padding: 1px 5px;
+}
+
+.shortcuts { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgb(0 0 0 / 25%); }
+.shortcuts[hidden], .context-menu[hidden] { display: none; }
+.shortcuts-card { background: #fff; border-radius: 12px; padding: 16px 20px; min-width: 380px; box-shadow: 0 8px 30px rgb(0 0 0 / 20%); }
+.shortcuts-card table { border-collapse: collapse; margin: 12px 0; }
+.shortcuts-card td { padding: 4px 12px 4px 0; vertical-align: top; }
+
+.text-editor {
+  position: fixed; z-index: 5; margin: 0; padding: 0; border: 1px dashed var(--accent);
+  background: transparent; outline: none; resize: none; overflow: hidden; white-space: pre;
+  font-family: system-ui, sans-serif; transform-origin: top left;
 }
