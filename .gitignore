@@ -22,3 +22,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Nunca versionar dados pessoais, quadros de teste ou relatórios de arrasto
+*.board
+drop-report*.json
+.env
+.env.*
