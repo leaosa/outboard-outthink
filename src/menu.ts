@@ -2,6 +2,7 @@
  * Menu de contexto (clique direito) e atalhos de teclado.
  * Todas as opções ficam aqui para a interface do quadro continuar limpa.
  */
+import { checkForUpdate } from "./updates";
 import { isTyping, type Board, type BrushType, type Tool } from "./board";
 
 const COLORS = ["#1e1e1e", "#e03131", "#f08c00", "#2f9e44", "#1971c2", "#9c36b5", "#ffd43b", "#ffffff"];
@@ -147,6 +148,7 @@ export function setupMenu(board: Board, toggleInspector: () => void) {
     );
     action("Inspetor de arrasto", "I", toggleInspector);
     action("Atalhos de teclado", "?", showShortcuts);
+    action("Procurar atualizações", "", () => void checkForUpdate(true));
   }
 
   function section(text: string) {
@@ -182,9 +184,12 @@ export function setupMenu(board: Board, toggleInspector: () => void) {
     b.className = "menu-item";
     const l = document.createElement("span");
     l.textContent = label;
-    const k = document.createElement("kbd");
-    k.textContent = keys;
-    b.append(l, k);
+    b.append(l);
+    if (keys) {
+      const k = document.createElement("kbd");
+      k.textContent = keys;
+      b.append(k);
+    }
     b.addEventListener("click", () => {
       close();
       run();
