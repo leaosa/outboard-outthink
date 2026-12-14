@@ -1,4 +1,5 @@
 import { Board } from "./board";
+import { checkForUpdate } from "./updates";
 import { interpretDrop, readDrop, serializeReports, type DropReport } from "./drop";
 
 const board = new Board(document.querySelector<HTMLDivElement>("#board")!);
@@ -124,3 +125,5 @@ function renderReport(r: DropReport) {
 
   list.prepend(li);
 }
+
+void checkForUpdate();

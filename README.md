@@ -43,6 +43,18 @@ Em `src-tauri/tauri.conf.json` a janela tem `"dragDropEnabled": false`. Sem isso
 o Tauri intercepta o arrasto e só entrega caminhos de arquivo, e perderíamos o
 texto, o HTML e os links que vêm junto.
 
+## Aviso de nova versão
+
+Ao abrir, o app consulta uma vez a última release publicada no GitHub. Se houver
+versão mais nova, mostra um aviso discreto no quadro com um botão para copiar o
+link. Ele não baixa nada sozinho e não abre navegador nem janelas. O repositório
+consultado vem da variável `VITE_UPDATE_REPO`, definida no build do GitHub
+Actions; em builds locais sem ela, a verificação fica desligada.
+
+Para lançar uma versão: atualize a versão em `package.json`,
+`src-tauri/tauri.conf.json` e `src-tauri/Cargo.toml`, crie a tag `vX.Y.Z` e
+publique o rascunho de release que o workflow cria.
+
 ## Licença
 
 GPL-3.0. Veja [LICENSE](LICENSE).

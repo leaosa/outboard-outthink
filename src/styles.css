@@ -51,3 +51,10 @@ button:hover { border-color: var(--accent); color: var(--accent); }
   border: 3px dashed var(--accent); pointer-events: none;
 }
 .drop-overlay.visible { display: flex; }
+
+.update-banner {
+  position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px; border-radius: 10px; background: #fff;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 15%); font-size: 13px;
+}

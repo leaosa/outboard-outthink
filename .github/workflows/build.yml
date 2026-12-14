@@ -43,6 +43,8 @@ jobs:
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Repositório onde o app procura novas versões (nada fica escrito no código).
+          VITE_UPDATE_REPO: ${{ github.repository }}
         with:
           # Em tags v*, cria um rascunho de release com os instaladores.
           tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
