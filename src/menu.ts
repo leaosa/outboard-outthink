@@ -7,8 +7,8 @@ import { setTitlebarVisible, titlebarVisible } from "./titlebar";
 import { isTyping, type Board, type BrushType, type Tool } from "./board";
 import type { FontKind } from "./markdown";
 import { icon, type IconName } from "./icons";
+import { COLORS, setupToolbar, toolbarVisible } from "./toolbar";
 
-const COLORS = ["#1e1e1e", "#e03131", "#f08c00", "#2f9e44", "#1971c2", "#9c36b5", "#ffd43b", "#ffffff"];
 
 interface Shortcut {
   keys: string;
@@ -66,7 +66,11 @@ export function setupMenu(board: Board, toggleInspector: () => void) {
     dot.style.background = s.color;
     status.append(icon(s.tool === "draw" ? s.brush : s.tool), dot, `${toolNames[s.tool]}${extra}${s.snap ? " · snapping" : ""} · clique direito para opções`);
   };
-  board.onChange = renderStatus;
+  const renderToolbar = setupToolbar(board, { toggleInspector, showShortcuts: () => showShortcuts() });
+  board.onChange = () => {
+    renderStatus();
+    renderToolbar();
+  };
   renderStatus();
 
   window.addEventListener("contextmenu", (e) => {
@@ -158,7 +162,14 @@ export function setupMenu(board: Board, toggleInspector: () => void) {
     separator();
     action("Desfazer", "Ctrl+Z", () => board.undo(), "undo");
     action("Refazer", "Ctrl+Shift+Z", () => board.redo(), "redo");
-    toggle("Barra de título", "", titlebarVisible(), () => setTitlebarVisible(!titlebarVisible()), "titlebar");
+    toggle("Barra de título", "", titlebarVisible(), () => {
+      setTitlebarVisible(!titlebarVisible());
+      renderToolbar();
+    }, "titlebar");
+    toggle("Barra de ferramentas", "", toolbarVisible(), () => {
+      localStorage.setItem("outboard.toolbar", toolbarVisible() ? "hidden" : "shown");
+      renderToolbar();
+    }, "collapse");
     toggle("Snapping", "G", s.snap, () => board.update({ snap: !board.settings.snap }), "snap");
     toggle("Prévia de links", "L", s.linkPreview, () =>
       board.update({ linkPreview: !board.settings.linkPreview }), "link",

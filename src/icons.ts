@@ -26,6 +26,8 @@ export const ICONS = {
   front: svg('<rect x="8" y="8" width="12" height="12" rx="2" fill="currentColor" opacity=".25"/><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 012-2h10"/>'),
   back: svg('<rect x="4" y="4" width="12" height="12" rx="2" fill="currentColor" opacity=".25"/><path d="M8 20h10a2 2 0 002-2V8"/><rect x="4" y="4" width="12" height="12" rx="2"/>'),
   trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/>'),
+  collapse: svg('<path d="M15 6l-6 6 6 6"/>'),
+  expand: svg('<path d="M9 6l6 6-6 6"/>'),
 } as const;
 
 export type IconName = keyof typeof ICONS;

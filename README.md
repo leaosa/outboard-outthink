@@ -17,7 +17,8 @@ Arraste imagens, textos e links (inclusive do WhatsApp) e organize tudo livremen
 
 ## Como usar
 
-A interface fica limpa: tudo está no **menu do clique direito** (ferramentas,
+A **barra lateral esquerda** tem um botão para cada ferramenta e opção, e pode ser recolhida
+(a escolha fica salva). Tudo também está no **menu do clique direito** (ferramentas,
 pincel, tamanho, cor, snapping, inspetor de arrasto e a lista de atalhos).
 
 | Atalho | O que faz |
