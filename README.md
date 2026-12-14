@@ -23,6 +23,8 @@ pincel, tamanho, cor, snapping, inspetor de arrasto e a lista de atalhos).
 
 | Atalho | O que faz |
 | --- | --- |
+| Ctrl+S / Ctrl+Shift+S | Salvar / salvar como |
+| Ctrl+O / Ctrl+N | Abrir um quadro / quadro novo |
 | V / T / D | Selecionar, texto, desenho livre |
 | 1 / 2 / 3 | Caneta, marcador, marca-texto |
 | [ / ] | Diminuir / aumentar o pincel |
@@ -35,6 +37,23 @@ pincel, tamanho, cor, snapping, inspetor de arrasto e a lista de atalhos).
 | Espaço + arrastar | Mover o quadro com qualquer ferramenta |
 | L | Prévia de links (liga/desliga) |
 | ? | Lista de atalhos |
+
+## Arquivos .board
+
+Salvar (Ctrl+S), salvar como, abrir e novo ficam no menu do clique direito e na barra lateral.
+Dar dois cliques num arquivo `.board` abre o app com ele (instaladores do Windows e o `.deb`
+do Linux registram o tipo; o AppImage não instala nada no sistema, então não registra).
+
+- O arquivo é um zip com `board.json` e as imagens em `media/`. Imagens iguais são guardadas
+  uma vez só, e fotos viram WebP quando fica menor.
+- O save é atômico: grava num arquivo temporário e troca de uma vez. Se o PC desligar no meio,
+  o arquivo antigo continua inteiro, e não fica nenhuma cópia de segurança ao lado.
+- O quadro aberto é guardado sozinho na pasta de dados do app: fechar e abrir de novo traz tudo
+  de volta, mesmo sem salvar.
+- Compatível entre versões: o arquivo tem `formatVersion`. Arquivos antigos passam por
+  migrações ao abrir (`src/format.ts`); arquivos de uma versão mais nova abrem com um aviso,
+  e o que esta versão não entende é guardado e regravado como veio, nunca apagado.
+  Os arquivos de exemplo em `tests/fixtures/` precisam abrir para sempre (`npm test`).
 
 ## Por que Tauri
 

@@ -6,6 +6,7 @@ import type { Board, BrushType, Tool } from "./board";
 import { icon, type IconName } from "./icons";
 import type { FontKind } from "./markdown";
 import { setTitlebarVisible, titlebarVisible } from "./titlebar";
+import type { Files } from "./files";
 
 export const COLORS = ["#1e1e1e", "#e03131", "#f08c00", "#2f9e44", "#1971c2", "#9c36b5", "#ffd43b", "#ffffff"];
 const KEY = "outboard.toolbar";
@@ -14,7 +15,7 @@ export function toolbarVisible() {
   return localStorage.getItem(KEY) !== "hidden";
 }
 
-export function setupToolbar(board: Board, actions: { toggleInspector: () => void; showShortcuts: () => void }) {
+export function setupToolbar(board: Board, files: Files, actions: { toggleInspector: () => void; showShortcuts: () => void }) {
   const bar = document.createElement("nav");
   bar.className = "toolbar";
   const reopen = button("expand", "Mostrar barra de ferramentas", () => setVisible(true));
@@ -70,6 +71,10 @@ export function setupToolbar(board: Board, actions: { toggleInspector: () => voi
     color.addEventListener("click", () => openColor(color));
     group([color]);
 
+    group([
+      button("open", "Abrir quadro (Ctrl+O)", () => void files.open()),
+      button("save", "Salvar (Ctrl+S)", () => void files.save()),
+    ]);
     group([button("undo", "Desfazer (Ctrl+Z)", () => board.undo()), button("redo", "Refazer (Ctrl+Shift+Z)", () => board.redo())]);
     group([
       button("snap", "Snapping (G)", () => board.update({ snap: !board.settings.snap }), s.snap, true),

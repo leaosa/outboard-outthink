@@ -8,6 +8,7 @@ import { isTyping, type Board, type BrushType, type Tool } from "./board";
 import type { FontKind } from "./markdown";
 import { icon, type IconName } from "./icons";
 import { COLORS, setupToolbar, toolbarVisible } from "./toolbar";
+import type { Files } from "./files";
 
 
 interface Shortcut {
@@ -17,6 +18,10 @@ interface Shortcut {
 
 /** Lista única usada pelo menu, pela janela de atalhos e pelo tratamento de teclas. */
 export const SHORTCUTS: Shortcut[] = [
+  { keys: "Ctrl+S", label: "Salvar o quadro" },
+  { keys: "Ctrl+Shift+S", label: "Salvar como" },
+  { keys: "Ctrl+O", label: "Abrir um quadro (.board)" },
+  { keys: "Ctrl+N", label: "Quadro novo" },
   { keys: "V", label: "Ferramenta: selecionar e mover" },
   { keys: "T", label: "Ferramenta: texto" },
   { keys: "D", label: "Ferramenta: desenho livre" },
@@ -38,7 +43,7 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: "?", label: "Esta lista de atalhos" },
 ];
 
-export function setupMenu(board: Board, toggleInspector: () => void) {
+export function setupMenu(board: Board, files: Files, toggleInspector: () => void) {
   const menu = document.createElement("div");
   menu.className = "context-menu";
   menu.hidden = true;
@@ -66,7 +71,7 @@ export function setupMenu(board: Board, toggleInspector: () => void) {
     dot.style.background = s.color;
     status.append(icon(s.tool === "draw" ? s.brush : s.tool), dot, `${toolNames[s.tool]}${extra}${s.snap ? " · snapping" : ""} · clique direito para opções`);
   };
-  const renderToolbar = setupToolbar(board, { toggleInspector, showShortcuts: () => showShortcuts() });
+  const renderToolbar = setupToolbar(board, files, { toggleInspector, showShortcuts: () => showShortcuts() });
   board.onChange = () => {
     renderStatus();
     renderToolbar();
@@ -96,6 +101,19 @@ export function setupMenu(board: Board, toggleInspector: () => void) {
       action("Apagar", "Delete", () => board.deleteSelected(), "trash");
       separator();
     }
+
+    const fileRow = document.createElement("div");
+    fileRow.className = "menu-row file-row";
+    const fileChip = (label: string, keys: string, ic: IconName, run: () => void) => chip(label, false, run, keys, ic);
+    fileRow.append(
+      fileChip("Novo", "Ctrl+N", "new", () => void files.newBoard()),
+      fileChip("Abrir", "Ctrl+O", "open", () => void files.open()),
+      fileChip("Salvar", "Ctrl+S", "save", () => void files.save()),
+      fileChip("Salvar como", "Ctrl+Shift+S", "save-as", () => void files.saveAs()),
+    );
+    section("Arquivo", "save");
+    menu.append(fileRow);
+    separator();
 
     section("Ferramenta", "select");
     row(
@@ -303,6 +321,9 @@ export function setupMenu(board: Board, toggleInspector: () => void) {
     const key = e.key.toLowerCase();
     if (ctrl && key === "z" && !e.shiftKey) return void (e.preventDefault(), board.undo());
     if (ctrl && ((key === "z" && e.shiftKey) || key === "y")) return void (e.preventDefault(), board.redo());
+    if (ctrl && key === "s") return void (e.preventDefault(), e.shiftKey ? files.saveAs() : files.save());
+    if (ctrl && key === "o") return void (e.preventDefault(), files.open());
+    if (ctrl && key === "n") return void (e.preventDefault(), files.newBoard());
     if (ctrl && e.shiftKey && e.key === "ArrowUp") return void board.bringToFront();
     if (ctrl && e.shiftKey && e.key === "ArrowDown") return void board.sendToBack();
     if (ctrl || e.altKey) return; // Ctrl+C / Ctrl+V ficam com os eventos copy e paste

@@ -1,6 +1,7 @@
 import { Board, isTyping } from "./board";
 import { loadFonts } from "./markdown";
 import { setupMenu } from "./menu";
+import { setupFiles } from "./files";
 import { setupTitlebar } from "./titlebar";
 import { checkForUpdate } from "./updates";
 import { getPreview } from "./preview";
@@ -83,7 +84,8 @@ window.addEventListener("copy", (e) => {
 });
 
 setupTitlebar();
-setupMenu(board, () => inspector.classList.toggle("hidden"));
+const files = setupFiles(board);
+setupMenu(board, files, () => inspector.classList.toggle("hidden"));
 document.querySelector("#clear-report")!.addEventListener("click", () => {
   reports.length = 0;
   list.replaceChildren();

@@ -5,6 +5,7 @@ import { animateImage, isVideo, loadVideo, mayAnimate } from "./gif";
 import { setupVideoHover, videoEmbed } from "./video";
 import { localImage } from "./preview";
 import { FONT_FAMILIES as FONT_CSS, renderMarkdown, type FontKind } from "./markdown";
+import { FORMAT, FORMAT_VERSION, type BoardDoc, type BoardItem } from "./format";
 
 const CARD_WIDTH = 280;
 const PADDING = 12;
@@ -38,6 +39,8 @@ export class Board {
   readonly stage: Konva.Stage;
   readonly settings: Settings = { tool: "select", brush: "caneta", size: 6, color: "#1e1e1e", snap: false, linkPreview: true, font: "hand" };
   onChange: () => void = () => {};
+  /** Qualquer mudança no conteúdo do quadro (para o "não salvo" e o save automático). */
+  onEdit: () => void = () => {};
 
   private layer: Konva.Layer;
   private guides: Konva.Layer;
@@ -163,7 +166,7 @@ export class Board {
   }
 
   /** Registra um nó como item do quadro: selecionável, móvel e com snapping. */
-  private addItem(item: Konva.Group | Konva.Shape) {
+  private addItem(item: Konva.Group | Konva.Shape, history = true) {
     const node = item as Konva.Node;
     node.addName("item");
     node.draggable(this.settings.tool !== "draw");
@@ -187,6 +190,7 @@ export class Board {
       before = null;
     });
     this.layer.add(item);
+    if (!history) return;
     this.record({
       undo: () => { node.remove(); if (this.selected === node) this.select(null); },
       redo: () => this.layer.add(item),
@@ -199,6 +203,7 @@ export class Board {
     this.undoStack.push(step);
     if (this.undoStack.length > 300) this.undoStack.shift();
     this.redoStack = [];
+    this.onEdit();
   }
 
   private recordPose(node: Konva.Node, from: Pose) {
@@ -212,6 +217,7 @@ export class Board {
     step.undo();
     this.redoStack.push(step);
     this.afterHistory();
+    this.onEdit();
   }
 
   redo() {
@@ -220,6 +226,7 @@ export class Board {
     step.redo();
     this.undoStack.push(step);
     this.afterHistory();
+    this.onEdit();
   }
 
   private afterHistory() {
@@ -259,6 +266,7 @@ export class Board {
     const { node, points } = this.drawing;
     this.drawing = null;
     node.data(this.strokePath(points, node.getAttr("brush") as Settings, true));
+    node.setAttr("points", points.map(([x, y]) => [x, y]));
     node.listening(true);
     node.remove();
     this.addItem(node);
@@ -458,9 +466,11 @@ export class Board {
     if (!group.getLayer()) return; // apagado enquanto a prévia carregava
     await this.fillCard(group, content);
     this.transformer.forceUpdate();
+    this.onEdit();
   }
 
   private async fillCard(group: Konva.Group, content: DropContent) {
+    group.setAttr("content", content); // guardado mesmo se a imagem não carregar
     const inner = CARD_WIDTH - PADDING * 2;
     const parts: (Konva.Shape | Konva.Group)[] = [];
     let y = PADDING;
@@ -626,6 +636,109 @@ export class Board {
     const after = n.zIndex();
     this.record({ undo: () => n.zIndex(z), redo: () => n.zIndex(after) });
   }
+
+  // ---------- arquivo ----------
+
+  /** O quadro como documento (imagens ainda em data: URL). */
+  toDoc(): BoardDoc {
+    const items: BoardItem[] = [];
+    for (const child of this.layer.getChildren((c) => c.hasName("item") || c.hasName("foreign"))) {
+      const n = child as Konva.Node;
+      const raw = (n.getAttr("raw") as BoardItem | undefined) ?? ({} as BoardItem);
+      if (n.hasName("foreign")) {
+        items.push(raw); // item de uma versão mais nova: volta como veio
+        continue;
+      }
+      const base = { ...raw, ...poseOf(n) };
+      if (isTextItem(n)) {
+        const a = n.getAttrs() as TextAttrs;
+        items.push({ ...base, type: "text", markdown: a.markdown, fontSize: a.fontSize, color: a.color, font: a.font });
+      } else if (n instanceof Konva.Path) {
+        const b = n.getAttr("brush") as Settings;
+        const points = ((n.getAttr("points") as number[][] | undefined) ?? []).flat().map(round);
+        items.push({ ...base, type: "stroke", brush: b.brush, size: b.size, color: b.color, points });
+      } else if (n.getAttr("content")) {
+        items.push({ ...base, type: "card", content: n.getAttr("content") });
+      }
+    }
+    const view = { x: round(this.stage.x()), y: round(this.stage.y()), scale: this.stage.scaleX() };
+    return { ...this.docExtra, format: FORMAT, formatVersion: Math.max(FORMAT_VERSION, this.docVersion), view, items };
+  }
+
+  private docExtra: Record<string, unknown> = {};
+  private docVersion = FORMAT_VERSION;
+
+  /** Troca todo o conteúdo do quadro pelo documento (sem entrar no desfazer). */
+  async loadDoc(doc: BoardDoc) {
+    this.select(null);
+    for (const n of this.layer.getChildren((c) => c.hasName("item") || c.hasName("foreign"))) n.destroy();
+    this.undoStack = [];
+    this.redoStack = [];
+    const { format: _f, formatVersion, view, items, ...extra } = doc;
+    this.docExtra = extra;
+    this.docVersion = formatVersion;
+    if (view) {
+      this.stage.position({ x: view.x, y: view.y });
+      this.stage.scale({ x: view.scale, y: view.scale });
+    } else {
+      this.stage.position({ x: 0, y: 0 });
+      this.stage.scale({ x: 1, y: 1 });
+    }
+
+    const pending: Promise<unknown>[] = [];
+    for (const it of items) {
+      const p = { x: num(it.x), y: num(it.y), scaleX: num(it.scaleX, 1), scaleY: num(it.scaleY, 1), rotation: num(it.rotation) };
+      let node: Konva.Group | Konva.Path | null = null;
+      if (it.type === "text" && typeof it.markdown === "string") {
+        node = new Konva.Group({
+          ...p, kind: "text", markdown: it.markdown, fontSize: num(it.fontSize, 24),
+          color: String(it.color ?? "#1e1e1e"), font: (it.font as FontKind) ?? "hand",
+        });
+        this.drawText(node);
+      } else if (it.type === "stroke" && Array.isArray(it.points)) {
+        const flat = it.points as number[];
+        const points: number[][] = [];
+        for (let i = 0; i + 1 < flat.length; i += 2) points.push([flat[i], flat[i + 1]]);
+        const brush = { ...this.settings, brush: (it.brush as BrushType) in BRUSHES ? (it.brush as BrushType) : "caneta", size: num(it.size, 6), color: String(it.color ?? "#1e1e1e") };
+        const b = BRUSHES[brush.brush];
+        node = new Konva.Path({
+          ...p, fill: brush.color, opacity: b.opacity,
+          globalCompositeOperation: brush.brush === "marca-texto" ? "multiply" : "source-over",
+          data: this.strokePath(points.map(([x, y]) => [x, y, 0.5]), brush, true),
+        });
+        node.setAttrs({ brush, points });
+      } else if (it.type === "card" && it.content && typeof it.content === "object") {
+        const group = new Konva.Group(p);
+        node = group;
+        pending.push(this.fillCard(group, it.content as DropContent));
+      }
+      if (!node) {
+        // Tipo desconhecido (versão mais nova do app): fica guardado, invisível, no mesmo lugar da pilha.
+        const keep = new Konva.Group({ name: "foreign", visible: false, listening: false });
+        keep.setAttr("raw", it);
+        this.layer.add(keep);
+        continue;
+      }
+      (node as Konva.Node).setAttr("raw", it);
+      this.addItem(node, false);
+    }
+    this.updateDraggable();
+    await Promise.all(pending);
+    this.transformer.moveToTop();
+    this.layer.batchDraw();
+  }
+}
+
+const round = (v: number) => Math.round(v * 10) / 10;
+const num = (v: unknown, fallback = 0) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
+
+/** Posição, escala e giro, sem os valores padrão (arquivo menor). */
+function poseOf(n: Konva.Node) {
+  const out: Record<string, number> = { x: round(n.x()), y: round(n.y()) };
+  if (n.scaleX() !== 1) out.scaleX = n.scaleX();
+  if (n.scaleY() !== 1) out.scaleY = n.scaleY();
+  if (n.rotation() !== 0) out.rotation = n.rotation();
+  return out;
 }
 
 interface Step {

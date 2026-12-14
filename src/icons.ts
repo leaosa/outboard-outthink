@@ -3,6 +3,10 @@ const svg = (body: string) =>
   `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
 export const ICONS = {
+  new: svg('<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M12 11v6M9 14h6"/>'),
+  open: svg('<path d="M3 7V5h6l2 2h8v3"/><path d="M3 7v12h15l3-9H7l-4 9"/>'),
+  save: svg('<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/>'),
+  "save-as": svg('<path d="M5 3h11l3 3v5"/><path d="M8 3v5h7V3M11 21H5V3"/><path d="M14 21l1-3 5-5 2 2-5 5z"/>'),
   select: svg('<path d="M5 3l14 7-6.5 2L10 19z"/>'),
   text: svg('<path d="M5 7V5h14v2M12 5v14M9 19h6"/>'),
   draw: svg('<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/>'),

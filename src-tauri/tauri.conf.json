@@ -45,6 +45,24 @@
       "icons/icon.ico"
     ],
     "shortDescription": "Whiteboard e memory board local",
-    "license": "GPL-3.0-only"
+    "license": "GPL-3.0-only",
+    "fileAssociations": [
+      {
+        "ext": [
+          "board"
+        ],
+        "name": "Outboard Outthink",
+        "description": "Quadro do Outboard Outthink",
+        "mimeType": "application/x-outboard-board",
+        "role": "Editor"
+      }
+    ],
+    "linux": {
+      "deb": {
+        "files": {
+          "/usr/share/mime/packages/outboard-outthink.xml": "linux/outboard-outthink.xml"
+        }
+      }
+    }
   }
 }

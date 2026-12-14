@@ -33,7 +33,7 @@ export function setupTitlebar() {
 
   const title = document.createElement("span");
   title.className = "titlebar-title";
-  title.textContent = "Outboard Outthink";
+  title.textContent = document.title || "Outboard Outthink";
   title.setAttribute("data-tauri-drag-region", "");
 
   bar.append(lights, title);
@@ -51,6 +51,13 @@ export function setupTitlebar() {
   const syncMaximized = async () => document.body.classList.toggle("maximized", await win.isMaximized());
   void syncMaximized();
   void win.onResized(() => void syncMaximized());
+}
+
+/** Nome do quadro na barra de título e na janela (• = alterações não salvas). */
+export function setTitle(text: string) {
+  document.title = text;
+  const el = document.querySelector(".titlebar-title");
+  if (el) el.textContent = text;
 }
 
 const KEY = "outboard.titlebar";
