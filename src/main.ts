@@ -9,6 +9,7 @@ import { interpretDrop, readDrop, serializeReports, type DropContent, type DropR
 
 await loadFonts(); // medir textos só depois que a fonte manuscrita carregar
 const board = new Board(document.querySelector<HTMLDivElement>("#board")!);
+const files = setupFiles(board);
 const overlay = document.querySelector<HTMLDivElement>("#drop-overlay")!;
 const inspector = document.querySelector<HTMLElement>("#inspector")!;
 const list = document.querySelector<HTMLOListElement>("#drops")!;
@@ -42,6 +43,10 @@ window.addEventListener("drop", (e) => {
   dragDepth = 0;
   overlay.classList.remove("visible");
   if (!e.dataTransfer) return;
+
+  // Arquivo .board arrastado: abre o quadro em vez de virar cartão.
+  const board_ = Array.from(e.dataTransfer.files).find((f) => /\.board$/i.test(f.name));
+  if (board_) return void files.openDropped(board_);
 
   const report = readDrop(e.dataTransfer, "arrasto");
   reports.push(report);
@@ -84,7 +89,6 @@ window.addEventListener("copy", (e) => {
 });
 
 setupTitlebar();
-const files = setupFiles(board);
 setupMenu(board, files, () => inspector.classList.toggle("hidden"));
 document.querySelector("#clear-report")!.addEventListener("click", () => {
   reports.length = 0;

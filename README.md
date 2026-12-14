@@ -41,8 +41,8 @@ pincel, tamanho, cor, snapping, inspetor de arrasto e a lista de atalhos).
 ## Arquivos .board
 
 Salvar (Ctrl+S), salvar como, abrir e novo ficam no menu do clique direito e na barra lateral.
-Dar dois cliques num arquivo `.board` abre o app com ele (instaladores do Windows e o `.deb`
-do Linux registram o tipo; o AppImage não instala nada no sistema, então não registra).
+Também dá para abrir um quadro arrastando o arquivo `.board` para a janela. O instalador não
+registra o tipo de arquivo no sistema (nada no registro do Windows); "Abrir com" o app também funciona.
 
 - O arquivo é um zip com `board.json` e as imagens em `media/`. Imagens iguais são guardadas
   uma vez só, e fotos viram WebP quando fica menor.

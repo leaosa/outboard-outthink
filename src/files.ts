@@ -1,5 +1,5 @@
 /**
- * Novo, abrir, salvar e salvar como. No app, os arquivos vão direto para o
+ * Novo, abrir (também arrastando um .board para a janela), salvar e salvar como. No app, os arquivos vão direto para o
  * disco (gravação atômica feita no Rust); no navegador, baixa e escolhe arquivo.
  *
  * A sessão é guardada sozinha na pasta de dados do app (como o Excalidraw faz
@@ -20,6 +20,7 @@ interface State {
 export interface Files {
   newBoard(): Promise<void>;
   open(path?: string): Promise<void>;
+  openDropped(file: File): Promise<void>;
   save(): Promise<boolean>;
   saveAs(): Promise<boolean>;
 }
@@ -28,7 +29,8 @@ export function setupFiles(board: Board): Files {
   const state: State = { path: null, dirty: false };
   let loading = false;
 
-  const name = () => (state.path ? state.path.split(/[\\/]/).pop()!.replace(/\.board$/i, "") : "Sem título");
+  let droppedName = "";
+  const name = () => (state.path ? state.path.split(/[\\/]/).pop()!.replace(/\.board$/i, "") : droppedName || "Sem título");
   const render = () => setTitle(`${state.dirty ? "• " : ""}${name()} — Outboard Outthink`);
 
   board.onEdit = () => {
@@ -113,6 +115,7 @@ export function setupFiles(board: Board): Files {
     await board.loadDoc({ format: "outboard-outthink", formatVersion: 1, items: [] });
     loading = false;
     Object.assign(state, { path: null, dirty: false });
+    droppedName = "";
     render();
     void writeSession();
   }
@@ -144,6 +147,20 @@ export function setupFiles(board: Board): Files {
     }
   }
 
+  /** Um .board arrastado para a janela. Sem o caminho, o Ctrl+S pergunta onde salvar. */
+  async function openDropped(file: File) {
+    if (!(await canLeave())) return;
+    try {
+      await load(new Uint8Array(await file.arrayBuffer()));
+      Object.assign(state, { path: null, dirty: false });
+      droppedName = file.name.replace(/\.board$/i, "");
+      render();
+      void writeSession();
+    } catch (e) {
+      toast(`Não deu para abrir: ${message(e)}`);
+    }
+  }
+
   async function save(): Promise<boolean> {
     if (!state.path || !inTauri) return saveAs();
     return saveTo(state.path);
@@ -164,6 +181,7 @@ export function setupFiles(board: Board): Files {
     try {
       await writeFile(path, await serialize());
       Object.assign(state, { path, dirty: false });
+      droppedName = "";
       render();
       toast("Salvo", 1200);
       void writeSession();
@@ -203,7 +221,7 @@ export function setupFiles(board: Board): Files {
     });
   })();
 
-  return { newBoard, open, save, saveAs };
+  return { newBoard, open, openDropped, save, saveAs };
 }
 
 /** Fotos (PNG/JPEG sem animação) viram WebP quando fica menor. */
