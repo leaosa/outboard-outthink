@@ -41,8 +41,8 @@ pincel, tamanho, cor, snapping, inspetor de arrasto e a lista de atalhos).
 ## Arquivos .board
 
 Salvar (Ctrl+S), salvar como, abrir e novo ficam no menu do clique direito e na barra lateral.
-Também dá para abrir um quadro arrastando o arquivo `.board` para a janela. O instalador não
-registra o tipo de arquivo no sistema (nada no registro do Windows); "Abrir com" o app também funciona.
+Também dá para abrir um quadro arrastando o arquivo `.board` para a janela. O app não registra
+o tipo de arquivo no sistema (nada no registro do Windows); "Abrir com" o app também funciona.
 
 - O arquivo é um zip com `board.json` e as imagens em `media/`. Imagens iguais são guardadas
   uma vez só, e fotos viram WebP quando fica menor.
@@ -58,13 +58,17 @@ registra o tipo de arquivo no sistema (nada no registro do Windows); "Abrir com"
 ## Por que Tauri
 
 A interface é web (HTML, CSS, TypeScript), como no Electron, mas o app usa o
-WebView do sistema em vez de embutir um Chromium inteiro. O instalador fica na
+WebView do sistema em vez de embutir um Chromium inteiro. O app fica na
 casa de poucos MB em vez de mais de 100 MB, e o Tauri 2 também gera apps Android e iOS.
 
 ## Como baixar a versão de teste
 
 Na aba **Actions** do GitHub, abra a execução mais recente do workflow **Build**
 e baixe o artefato `outboard-outthink-windows` ou `outboard-outthink-linux`.
+
+Não há instalador: no Windows é um `.exe` portátil, que roda direto (usa o WebView2, que já vem
+no Windows 10 e 11); no Linux é um AppImage (dê permissão de execução e abra). O quadro aberto
+fica guardado na pasta de dados do usuário, não ao lado do executável.
 
 ## Desenvolvimento
 
@@ -74,7 +78,7 @@ sistema (https://tauri.app/start/prerequisites/).
 ```bash
 npm install
 npm run tauri dev     # abre o app em modo de desenvolvimento
-npm run tauri build   # gera os instaladores em src-tauri/target/release/bundle
+npm run tauri build -- --no-bundle   # gera o executável em src-tauri/target/release
 ```
 
 ### Detalhe importante sobre arrastar e soltar
@@ -107,8 +111,8 @@ Actions; em builds locais sem ela, a verificação fica desligada.
 
 Para lançar uma versão: atualize a versão em `package.json`,
 `src-tauri/tauri.conf.json` e `src-tauri/Cargo.toml` e publique uma release no
-GitHub (tag `vX.Y.Z`). O workflow roda sozinho e anexa os instaladores do
-Windows e do Linux na release em alguns minutos.
+GitHub (tag `vX.Y.Z`). O workflow roda sozinho e anexa o `.exe` portátil do
+Windows e o AppImage do Linux na release em alguns minutos.
 
 ## Textos e Markdown
 
@@ -121,10 +125,10 @@ e dá para trocar no menu (Manuscrita, Normal, Código).
 ## Privacidade e assinatura
 
 O app não coleta dados nem envia telemetria; veja [PRIVACY.md](PRIVACY.md) para os acessos à internet
-(aviso de versão, prévia de links e vídeo). A assinatura dos instaladores segue a
+(aviso de versão, prévia de links e vídeo). A assinatura dos executáveis segue a
 [política de assinatura de código](CODE_SIGNING_POLICY.md).
 
-Enquanto os instaladores não forem assinados, o Windows e o navegador mostram um aviso de "arquivo
+Enquanto os executáveis não forem assinados, o Windows e o navegador mostram um aviso de "arquivo
 desconhecido". No Chrome: Downloads (Ctrl+J) → Manter → Manter mesmo assim. No SmartScreen:
 Mais informações → Executar assim mesmo.
 

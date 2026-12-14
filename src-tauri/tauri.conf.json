@@ -32,10 +32,7 @@
   "bundle": {
     "active": true,
     "targets": [
-      "nsis",
-      "msi",
-      "appimage",
-      "deb"
+      "appimage"
     ],
     "icon": [
       "icons/32x32.png",

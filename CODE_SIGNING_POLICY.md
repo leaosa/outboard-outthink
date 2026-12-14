@@ -1,6 +1,6 @@
 # Política de assinatura de código
 
-Os instaladores para Windows serão assinados com um certificado fornecido pela
+Os executáveis para Windows serão assinados com um certificado fornecido pela
 [SignPath Foundation](https://signpath.org), usando o serviço gratuito para projetos open source da
 [SignPath.io](https://about.signpath.io).
 
