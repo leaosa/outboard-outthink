@@ -1,6 +1,6 @@
 /**
  * Barra de título interna. A janela não tem moldura do sistema; esta barra
- * fica escondida e aparece quando o mouse chega no topo da janela.
+ * faz o papel dela e pode ser ocultada pelo menu de contexto.
  */
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
@@ -39,23 +39,31 @@ export function setupTitlebar() {
   bar.append(lights, title);
   document.body.append(bar);
 
-  // Mostra a barra perto do topo e esconde ao sair dela.
-  let hideTimer = 0;
-  const show = () => {
-    clearTimeout(hideTimer);
-    bar.classList.add("visible");
-  };
-  const hide = () => {
-    hideTimer = window.setTimeout(() => bar.classList.remove("visible"), 400);
-  };
-  window.addEventListener("pointermove", (e) => {
-    if (e.clientY <= 10) show();
-    else if (!bar.contains(e.target as Node)) hide();
-  });
-  document.documentElement.addEventListener("pointerleave", hide);
+  // Sempre visível por padrão; o menu de contexto liga e desliga (fica salvo).
+  // Oculta, sobra uma faixa fina e invisível no topo para ainda arrastar a janela.
+  const strip = document.createElement("div");
+  strip.className = "drag-strip";
+  strip.setAttribute("data-tauri-drag-region", "");
+  document.body.append(strip);
+  applyTitlebar(titlebarVisible());
 
   // Cantos arredondados somem quando a janela está maximizada.
   const syncMaximized = async () => document.body.classList.toggle("maximized", await win.isMaximized());
   void syncMaximized();
   void win.onResized(() => void syncMaximized());
+}
+
+const KEY = "outboard.titlebar";
+
+export function titlebarVisible() {
+  return localStorage.getItem(KEY) !== "hidden";
+}
+
+export function setTitlebarVisible(visible: boolean) {
+  localStorage.setItem(KEY, visible ? "shown" : "hidden");
+  applyTitlebar(visible);
+}
+
+function applyTitlebar(visible: boolean) {
+  document.body.classList.toggle("has-titlebar", visible);
 }

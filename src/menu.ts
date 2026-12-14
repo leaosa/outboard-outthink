@@ -3,6 +3,7 @@
  * Todas as opções ficam aqui para a interface do quadro continuar limpa.
  */
 import { checkForUpdate } from "./updates";
+import { setTitlebarVisible, titlebarVisible } from "./titlebar";
 import { isTyping, type Board, type BrushType, type Tool } from "./board";
 
 const COLORS = ["#1e1e1e", "#e03131", "#f08c00", "#2f9e44", "#1971c2", "#9c36b5", "#ffd43b", "#ffffff"];
@@ -142,7 +143,8 @@ export function setupMenu(board: Board, toggleInspector: () => void) {
     separator();
     action("Desfazer", "Ctrl+Z", () => board.undo());
     action("Refazer", "Ctrl+Shift+Z", () => board.redo());
-    toggle("Snapping (grade e alinhamento)", "G", s.snap, () => board.update({ snap: !board.settings.snap }));
+    toggle("Barra de título", "", titlebarVisible(), () => setTitlebarVisible(!titlebarVisible()));
+    toggle("Snapping", "G", s.snap, () => board.update({ snap: !board.settings.snap }));
     toggle("Prévia de links", "L", s.linkPreview, () =>
       board.update({ linkPreview: !board.settings.linkPreview }),
     );
@@ -197,8 +199,32 @@ export function setupMenu(board: Board, toggleInspector: () => void) {
     menu.append(b);
   }
   function toggle(label: string, keys: string, on: boolean, run: () => void) {
-    action(`${on ? "✓ " : ""}${label}`, keys, run);
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "menu-item";
+    b.setAttribute("role", "switch");
+    b.setAttribute("aria-checked", String(on));
+    const l = document.createElement("span");
+    l.textContent = label;
+    const right = document.createElement("span");
+    right.className = "menu-right";
+    if (keys) {
+      const k = document.createElement("kbd");
+      k.textContent = keys;
+      right.append(k);
+    }
+    const sw = document.createElement("span");
+    sw.className = "switch" + (on ? " on" : "");
+    right.append(sw);
+    b.append(l, right);
+    b.addEventListener("click", () => {
+      run();
+      const now = sw.classList.toggle("on"); // o menu continua aberto para ver o switch mudar
+      b.setAttribute("aria-checked", String(now));
+    });
+    menu.append(b);
   }
+
 
   // ---------- janela de atalhos ----------
   const dialog = document.createElement("div");
