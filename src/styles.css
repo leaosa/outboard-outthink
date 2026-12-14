@@ -1,37 +1,62 @@
 :root {
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   font-size: 14px;
   color: #1e1e1e;
-  background: #f7f7f5;
+  background: transparent;
   --accent: #6965db;
+  --radius: 12px;
+  --glass: rgb(255 255 255 / 78%);
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+
+/* A janela não tem moldura: o corpo faz o papel dela, com cantos arredondados. */
+body {
+  border-radius: var(--radius);
+  background: #f7f7f5;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 10%);
+  clip-path: inset(0 round var(--radius));
+}
+body.maximized { border-radius: 0; clip-path: none; box-shadow: none; }
 
 #board { position: fixed; inset: 0; }
 
-.unused-toolbar {
-  position: fixed; top: 12px; left: 12px; right: 12px;
-  display: flex; align-items: center; gap: 12px;
-  padding: 8px 12px; border-radius: 10px;
-  background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 12%);
-  pointer-events: auto;
+.titlebar {
+  position: fixed; top: 0; left: 0; right: 0; height: 38px; z-index: 30;
+  display: flex; align-items: center; gap: 12px; padding: 0 14px;
+  background: var(--glass); backdrop-filter: blur(20px) saturate(180%);
+  border-bottom: 1px solid rgb(0 0 0 / 6%);
+  opacity: 0; transform: translateY(-100%);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  user-select: none;
 }
-.toolbar .hint { flex: 1; }
+.titlebar.visible { opacity: 1; transform: none; }
+.titlebar-title { flex: 1; text-align: center; font-size: 13px; font-weight: 600; color: #4a4a4a; margin-right: 60px; }
+.traffic-lights { display: flex; gap: 8px; }
+.light {
+  width: 12px; height: 12px; padding: 0; border-radius: 50%; border: 0.5px solid rgb(0 0 0 / 15%);
+  font-size: 10px; line-height: 11px; color: transparent; display: flex; align-items: center; justify-content: center;
+}
+.light.close { background: #ff5f57; }
+.light.min { background: #febc2e; }
+.light.max { background: #28c840; }
+.traffic-lights:hover .light { color: rgb(0 0 0 / 55%); }
+.light:hover { border-color: rgb(0 0 0 / 25%); color: rgb(0 0 0 / 55%); }
+
 .hint { color: #6b6b6b; font-size: 12px; }
 
 button {
   font: inherit; border: 1px solid #d9d9e3; background: #fff;
-  border-radius: 8px; padding: 4px 10px; cursor: pointer;
+  border-radius: 7px; padding: 4px 10px; cursor: default;
 }
 button:hover { border-color: var(--accent); color: var(--accent); }
 
 .inspector {
-  position: fixed; top: 12px; right: 12px; bottom: 12px; width: 420px;
+  position: fixed; top: 46px; right: 12px; bottom: 12px; width: 420px;
   display: flex; flex-direction: column;
-  background: #fff; border-radius: 10px; padding: 12px;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 12%);
+  background: var(--glass); backdrop-filter: blur(24px) saturate(180%); border-radius: var(--radius); padding: 12px;
+  box-shadow: 0 4px 18px rgb(0 0 0 / 12%); border: 1px solid rgb(0 0 0 / 8%);
 }
 .inspector.hidden { display: none; }
 .inspector-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -46,7 +71,7 @@ button:hover { border-color: var(--accent); color: var(--accent); }
 .inspector img { max-width: 100%; max-height: 120px; border-radius: 6px; }
 
 .drop-overlay {
-  position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+  position: fixed; inset: 0; border-radius: var(--radius); display: none; align-items: center; justify-content: center;
   font-size: 20px; color: var(--accent); background: rgb(105 101 219 / 8%);
   border: 3px dashed var(--accent); pointer-events: none;
 }
@@ -55,19 +80,20 @@ button:hover { border-color: var(--accent); color: var(--accent); }
 .update-banner {
   position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
   display: flex; align-items: center; gap: 10px;
-  padding: 8px 12px; border-radius: 10px; background: #fff;
+  padding: 8px 12px; border-radius: var(--radius); background: var(--glass); backdrop-filter: blur(20px);
   box-shadow: 0 2px 10px rgb(0 0 0 / 15%); font-size: 13px;
 }
 
 .status-pill {
   position: fixed; left: 12px; bottom: 12px; display: flex; align-items: center; gap: 8px;
-  padding: 6px 10px; border-radius: 999px; background: rgb(255 255 255 / 90%);
+  padding: 6px 10px; border-radius: 999px; background: var(--glass); backdrop-filter: blur(20px);
   box-shadow: 0 1px 4px rgb(0 0 0 / 12%); font-size: 12px; color: #6b6b6b; pointer-events: none;
 }
 .swatch { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #ccc; display: inline-block; }
 
 .context-menu {
-  position: fixed; z-index: 10; width: 260px; padding: 6px; border-radius: 10px; background: #fff;
+  position: fixed; z-index: 10; width: 260px; padding: 6px; border-radius: var(--radius);
+  background: var(--glass); backdrop-filter: blur(24px) saturate(180%); border: 1px solid rgb(0 0 0 / 8%);
   box-shadow: 0 4px 18px rgb(0 0 0 / 18%); font-size: 13px; user-select: none;
 }
 .context-menu hr { border: 0; border-top: 1px solid #eee; margin: 6px 0; }
@@ -91,7 +117,7 @@ kbd {
 
 .shortcuts { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgb(0 0 0 / 25%); }
 .shortcuts[hidden], .context-menu[hidden] { display: none; }
-.shortcuts-card { background: #fff; border-radius: 12px; padding: 16px 20px; min-width: 380px; box-shadow: 0 8px 30px rgb(0 0 0 / 20%); }
+.shortcuts-card { background: var(--glass); backdrop-filter: blur(24px) saturate(180%); border-radius: 14px; padding: 16px 20px; min-width: 380px; box-shadow: 0 8px 30px rgb(0 0 0 / 20%); }
 .shortcuts-card table { border-collapse: collapse; margin: 12px 0; }
 .shortcuts-card td { padding: 4px 12px 4px 0; vertical-align: top; }
 

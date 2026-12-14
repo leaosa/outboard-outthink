@@ -29,6 +29,7 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: "Ctrl+Enter / Esc", label: "Terminar de editar o texto" },
   { keys: "Espaço + arrastar", label: "Mover o quadro com qualquer ferramenta" },
   { keys: "Roda do mouse", label: "Zoom" },
+  { keys: "L", label: "Ligar ou desligar a prévia de links" },
   { keys: "I", label: "Mostrar ou esconder o inspetor de arrasto" },
   { keys: "?", label: "Esta lista de atalhos" },
 ];
@@ -141,6 +142,9 @@ export function setupMenu(board: Board, toggleInspector: () => void) {
     action("Desfazer", "Ctrl+Z", () => board.undo());
     action("Refazer", "Ctrl+Shift+Z", () => board.redo());
     toggle("Snapping (grade e alinhamento)", "G", s.snap, () => board.update({ snap: !board.settings.snap }));
+    toggle("Prévia de links", "L", s.linkPreview, () =>
+      board.update({ linkPreview: !board.settings.linkPreview }),
+    );
     action("Inspetor de arrasto", "I", toggleInspector);
     action("Atalhos de teclado", "?", showShortcuts);
   }
@@ -251,6 +255,7 @@ export function setupMenu(board: Board, toggleInspector: () => void) {
       case "]": board.update({ size: Math.min(48, board.settings.size + 1) }); break;
       case "g": case "G": board.update({ snap: !board.settings.snap }); break;
       case "i": case "I": toggleInspector(); break;
+      case "l": case "L": board.update({ linkPreview: !board.settings.linkPreview }); break;
       case "?": showShortcuts(); break;
       default: return;
     }

@@ -1,13 +1,23 @@
 import { Board, isTyping } from "./board";
 import { setupMenu } from "./menu";
+import { setupTitlebar } from "./titlebar";
 import { checkForUpdate } from "./updates";
-import { interpretDrop, readDrop, serializeReports, type DropReport } from "./drop";
+import { getPreview } from "./preview";
+import { interpretDrop, readDrop, serializeReports, type DropContent, type DropReport } from "./drop";
 
 const board = new Board(document.querySelector<HTMLDivElement>("#board")!);
 const overlay = document.querySelector<HTMLDivElement>("#drop-overlay")!;
 const inspector = document.querySelector<HTMLElement>("#inspector")!;
 const list = document.querySelector<HTMLOListElement>("#drops")!;
 const reports: DropReport[] = [];
+
+/** Põe o cartão no quadro na hora e, se tiver link, completa com a prévia depois. */
+async function placeCard(at: { x: number; y: number }, content: DropContent) {
+  const group = await board.addCard(at, content);
+  if (!group || !board.settings.linkPreview || content.urls.length === 0) return;
+  const previews = (await Promise.all(content.urls.slice(0, 3).map(getPreview))).filter((p) => p !== null);
+  if (previews.length) await board.updateCard(group, { ...content, previews });
+}
 
 // Sem isto o navegador interno abriria o arquivo arrastado em vez de soltar no quadro.
 let dragDepth = 0;
@@ -33,7 +43,7 @@ window.addEventListener("drop", (e) => {
   const report = readDrop(e.dataTransfer, "arrasto");
   reports.push(report);
   renderReport(report);
-  void board.addCard(board.toBoard(e.clientX, e.clientY), interpretDrop(report));
+  void placeCard(board.toBoard(e.clientX, e.clientY), interpretDrop(report));
 });
 
 // Colar (Ctrl+V) usa o mesmo caminho do arrasto: os dados chegam no mesmo formato.
@@ -46,7 +56,7 @@ window.addEventListener("paste", (e) => {
   const report = readDrop(e.clipboardData, "colar");
   reports.push(report);
   renderReport(report);
-  void board.addCard(board.toBoard(lastPointer.x, lastPointer.y), interpretDrop(report));
+  void placeCard(board.toBoard(lastPointer.x, lastPointer.y), interpretDrop(report));
 });
 
 // Copiar (Ctrl+C) o cartão selecionado: texto, links e imagem.
@@ -70,6 +80,7 @@ window.addEventListener("copy", (e) => {
   });
 });
 
+setupTitlebar();
 setupMenu(board, () => inspector.classList.toggle("hidden"));
 document.querySelector("#clear-report")!.addEventListener("click", () => {
   reports.length = 0;

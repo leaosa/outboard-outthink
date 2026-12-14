@@ -32,6 +32,7 @@ pincel, tamanho, cor, snapping, inspetor de arrasto e a lista de atalhos).
 | Ctrl+Shift+↑ / ↓ | Trazer para frente / enviar para trás |
 | Duplo clique | Editar um texto |
 | Espaço + arrastar | Mover o quadro com qualquer ferramenta |
+| L | Prévia de links (liga/desliga) |
 | ? | Lista de atalhos |
 
 ## Por que Tauri
@@ -61,6 +62,13 @@ npm run tauri build   # gera os instaladores em src-tauri/target/release/bundle
 Em `src-tauri/tauri.conf.json` a janela tem `"dragDropEnabled": false`. Sem isso
 o Tauri intercepta o arrasto e só entrega caminhos de arquivo, e perderíamos o
 texto, o HTML e os links que vêm junto.
+
+## Prévia de links
+
+Quando um link chega por arrasto ou Ctrl+V, o cartão aparece na hora e depois
+ganha título, descrição, imagem e nome do site, lidos da própria página. Para
+isso o app acessa o endereço do link. Dá para desligar no menu (tecla L).
+Endereços da rede local nunca são acessados.
 
 ## Aviso de nova versão
 

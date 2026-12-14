@@ -6,6 +6,7 @@
  * lista de links, arquivos). `readDrop` captura todos eles sem perder nada,
  * e `interpretDrop` junta tudo em um único conteúdo: texto, links e imagens.
  */
+import type { LinkPreview } from "./preview";
 
 export interface DropFile {
   name: string;
@@ -28,6 +29,8 @@ export interface DropContent {
   text: string;
   urls: string[];
   images: { src: string; name?: string }[];
+  /** Prévias dos links, preenchidas depois que a página responde. */
+  previews?: LinkPreview[];
 }
 
 export function readDrop(dt: DataTransfer, source: DropReport["source"]): DropReport {

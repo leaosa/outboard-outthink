@@ -18,6 +18,7 @@ export interface Settings {
   size: number;
   color: string;
   snap: boolean;
+  linkPreview: boolean;
 }
 
 /** Como cada pincel desenha (perfect-freehand + aparência no Konva). */
@@ -30,7 +31,7 @@ const BRUSHES: Record<BrushType, { thinning: number; scale: number; opacity: num
 /** Quadro infinito com zoom e pan. Cartões, textos e traços são itens móveis. */
 export class Board {
   readonly stage: Konva.Stage;
-  readonly settings: Settings = { tool: "select", brush: "caneta", size: 6, color: "#1e1e1e", snap: false };
+  readonly settings: Settings = { tool: "select", brush: "caneta", size: 6, color: "#1e1e1e", snap: false, linkPreview: true };
   onChange: () => void = () => {};
 
   private layer: Konva.Layer;
@@ -391,43 +392,74 @@ export class Board {
   }
 
   /** Cria um cartão único com imagens, texto e links juntos. */
-  async addCard(at: { x: number; y: number }, content: DropContent) {
+  async addCard(at: { x: number; y: number }, content: DropContent): Promise<Konva.Group | null> {
     const group = new Konva.Group({ x: at.x, y: at.y });
+    if (!(await this.fillCard(group, content))) return null; // nada utilizável
+    this.addItem(group);
+    if (this.settings.tool === "select") this.select(group);
+    return group;
+  }
+
+  /** Troca o conteúdo de um cartão que já está no quadro (ex.: chegou a prévia). */
+  async updateCard(group: Konva.Group, content: DropContent) {
+    if (!group.getLayer()) return; // apagado enquanto a prévia carregava
+    await this.fillCard(group, content);
+    this.transformer.forceUpdate();
+  }
+
+  private async fillCard(group: Konva.Group, content: DropContent) {
     const inner = CARD_WIDTH - PADDING * 2;
+    const parts: Konva.Shape[] = [];
     let y = PADDING;
+    const add = (shape: Konva.Shape, gap: number) => {
+      parts.push(shape);
+      y += shape.height() + gap;
+    };
+    const image = (el: HTMLImageElement, maxH = Infinity) => {
+      const h = Math.min(maxH, (el.naturalHeight / el.naturalWidth) * inner);
+      // Recorta pelo centro quando a imagem é mais alta que o limite.
+      const cropH = (h / inner) * el.naturalWidth;
+      return new Konva.Image({
+        image: el, x: PADDING, y, width: inner, height: h, cornerRadius: 8,
+        crop: { x: 0, y: (el.naturalHeight - cropH) / 2, width: el.naturalWidth, height: cropH },
+      });
+    };
 
     for (const img of content.images) {
       const el = await loadImage(img.src);
-      if (!el) continue;
-      const h = (el.naturalHeight / el.naturalWidth) * inner;
-      group.add(new Konva.Image({ image: el, x: PADDING, y, width: inner, height: h, cornerRadius: 6 }));
-      y += h + 8;
+      if (el) add(image(el), 8);
     }
 
     if (content.text) {
-      const t = new Konva.Text({ x: PADDING, y, width: inner, text: content.text, fontSize: 15, lineHeight: 1.35, fill: "#1e1e1e" });
-      group.add(t);
-      y += t.height() + 8;
+      add(new Konva.Text({ x: PADDING, y, width: inner, text: content.text, fontSize: 15, lineHeight: 1.35, fill: "#1e1e1e" }), 8);
+    }
+
+    const previewed = new Set((content.previews ?? []).map((p) => p.url));
+    for (const p of content.previews ?? []) {
+      const el = p.image ? await loadImage(p.image) : null;
+      if (el) add(image(el, 160), 6);
+      add(new Konva.Text({ x: PADDING, y, width: inner, text: p.title, fontSize: 14, fontStyle: "bold", lineHeight: 1.3, fill: "#1e1e1e", height: undefined, wrap: "word", ellipsis: true }), 4);
+      if (p.description) {
+        add(new Konva.Text({ x: PADDING, y, width: inner, height: 13 * 1.35 * 3, text: p.description, fontSize: 13, lineHeight: 1.35, fill: "#6b6b6b", ellipsis: true }), 4);
+      }
+      add(new Konva.Text({ x: PADDING, y, width: inner, text: p.site, fontSize: 12, fill: "#6965db", url: p.url } as Konva.TextConfig), 10);
     }
 
     for (const url of content.urls) {
-      const t = new Konva.Text({ x: PADDING, y, width: inner, text: url, fontSize: 13, fill: "#6965db", textDecoration: "underline" });
-      group.add(t);
-      y += t.height() + 6;
+      if (previewed.has(url)) continue;
+      add(new Konva.Text({ x: PADDING, y, width: inner, text: url, fontSize: 13, fill: "#6965db", textDecoration: "underline" }), 6);
     }
 
-    if (y === PADDING) return; // nada utilizável neste arrasto
+    if (parts.length === 0) return false;
 
     const bg = new Konva.Rect({
-      width: CARD_WIDTH, height: y + PADDING - 8, fill: "#fff", cornerRadius: 10,
+      width: CARD_WIDTH, height: y + PADDING - 8, fill: "#fff", cornerRadius: 12,
       shadowColor: "black", shadowOpacity: 0.12, shadowBlur: 8, shadowOffsetY: 2,
     });
-    group.add(bg);
-    bg.moveToBottom();
-
+    group.destroyChildren();
+    group.add(bg, ...parts);
     group.setAttr("content", content);
-    this.addItem(group);
-    if (this.settings.tool === "select") this.select(group);
+    return true;
   }
 
   // ---------- seleção, copiar, apagar, ordem ----------
