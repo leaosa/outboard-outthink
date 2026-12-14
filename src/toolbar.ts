@@ -6,7 +6,6 @@ import type { Board, BrushType, Tool } from "./board";
 import { icon, type IconName } from "./icons";
 import type { FontKind } from "./markdown";
 import { setTitlebarVisible, titlebarVisible } from "./titlebar";
-import { checkForUpdate } from "./updates";
 
 export const COLORS = ["#1e1e1e", "#e03131", "#f08c00", "#2f9e44", "#1971c2", "#9c36b5", "#ffd43b", "#ffffff"];
 const KEY = "outboard.toolbar";
@@ -83,7 +82,6 @@ export function setupToolbar(board: Board, actions: { toggleInspector: () => voi
     group([
       button("inspector", "Inspetor de arrasto (I)", actions.toggleInspector),
       button("keyboard", "Atalhos de teclado (?)", actions.showShortcuts),
-      button("update", "Procurar atualizações", () => void checkForUpdate(true)),
     ]);
     group([button("collapse", "Ocultar barra de ferramentas", () => setVisible(false))]);
   }
