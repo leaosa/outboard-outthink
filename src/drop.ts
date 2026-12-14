@@ -1,5 +1,6 @@
 /**
- * Leitura de arrastos (drag and drop) vindos de outros apps, como o WhatsApp.
+ * Leitura de arrastos (drag and drop) e de colagens (Ctrl+V) vindos de outros
+ * apps, como o WhatsApp. Os dois entregam um DataTransfer com os mesmos formatos.
  *
  * Um arrasto pode trazer vários formatos ao mesmo tempo (texto puro, HTML,
  * lista de links, arquivos). `readDrop` captura todos eles sem perder nada,
@@ -16,6 +17,7 @@ export interface DropFile {
 
 export interface DropReport {
   at: string;
+  source: "arrasto" | "colar";
   types: { type: string; value: string }[];
   files: DropFile[];
   /** Itens de DataTransfer.items, que às vezes trazem formatos extras. */
@@ -28,7 +30,7 @@ export interface DropContent {
   images: { src: string; name?: string }[];
 }
 
-export function readDrop(dt: DataTransfer): DropReport {
+export function readDrop(dt: DataTransfer, source: DropReport["source"]): DropReport {
   const types: DropReport["types"] = [];
   for (const type of Array.from(dt.types)) {
     if (type === "Files") continue;
@@ -50,7 +52,7 @@ export function readDrop(dt: DataTransfer): DropReport {
 
   const items = Array.from(dt.items).map((i) => ({ kind: i.kind, type: i.type }));
 
-  return { at: new Date().toISOString(), types, files, items };
+  return { at: new Date().toISOString(), source, types, files, items };
 }
 
 const URL_RE = /\bhttps?:\/\/[^\s<>"')]+/gi;

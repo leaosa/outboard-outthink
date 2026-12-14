@@ -28,10 +28,24 @@ window.addEventListener("drop", (e) => {
   overlay.classList.remove("visible");
   if (!e.dataTransfer) return;
 
-  const report = readDrop(e.dataTransfer);
+  const report = readDrop(e.dataTransfer, "arrasto");
   reports.push(report);
   renderReport(report);
   void board.addCard(board.toBoard(e.clientX, e.clientY), interpretDrop(report));
+});
+
+// Colar (Ctrl+V) usa o mesmo caminho do arrasto: os dados chegam no mesmo formato.
+let lastPointer = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+window.addEventListener("pointermove", (e) => (lastPointer = { x: e.clientX, y: e.clientY }));
+window.addEventListener("paste", (e) => {
+  const target = e.target as HTMLElement | null;
+  if (target?.closest("input, textarea, [contenteditable]")) return; // colar em campo de texto
+  if (!e.clipboardData) return;
+  e.preventDefault();
+  const report = readDrop(e.clipboardData, "colar");
+  reports.push(report);
+  renderReport(report);
+  void board.addCard(board.toBoard(lastPointer.x, lastPointer.y), interpretDrop(report));
 });
 
 document.querySelector("#toggle-inspector")!.addEventListener("click", () => {
@@ -55,7 +69,7 @@ document.querySelector<HTMLButtonElement>("#copy-report")!.addEventListener("cli
 function renderReport(r: DropReport) {
   const li = document.createElement("li");
   const head = document.createElement("div");
-  head.textContent = `${new Date(r.at).toLocaleTimeString()} · ${r.types.length} formato(s), ${r.files.length} arquivo(s)`;
+  head.textContent = `${new Date(r.at).toLocaleTimeString()} · ${r.source} · ${r.types.length} formato(s), ${r.files.length} arquivo(s)`;
   li.append(head);
 
   for (const t of r.types) {

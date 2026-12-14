@@ -4,15 +4,15 @@ Whiteboard e memory board **local**, livre e de código aberto (GPL-3.0), para W
 Arraste imagens, textos e links (inclusive do WhatsApp) e organize tudo livremente num quadro infinito.
 
 > Estado atual: **v0.0 – protótipo do passo 1.** O app já tem quadro com zoom e pan,
-> recebe arrastos e transforma cada um num cartão móvel. Ele também tem um
+> recebe arrastos e colagens (Ctrl+V) e transforma cada um num cartão móvel. Ele também tem um
 > **Inspetor de arrasto** que mostra tudo o que outro app entregou no arrasto,
 > para descobrirmos o que o WhatsApp envia.
 
 ## Plano do MVP
 
 1. **Base do projeto** – Tauri 2 + TypeScript + Konva.js, build automático para Windows e Linux, teste de arrasto do WhatsApp.
-2. **Canvas e ferramentas** – notas adesivas, desenho livre, formas e setas, imagens, seleção, redimensionar e rotacionar, e o "drop inteligente" que junta texto, link e imagem num só cartão.
-3. **Formato de arquivo enxuto** – `.board` = zip com o JSON do quadro e as imagens em binário (WebP, deduplicadas), salvamento automático, exportação PNG e PDF.
+2. **Canvas e ferramentas** – notas adesivas, desenho livre, formas e setas, imagens, seleção, redimensionar e rotacionar, o "drop inteligente" que junta texto, link e imagem num só cartão (no arrasto e no Ctrl+V), e Markdown simples em notas e textos, convertendo a formatação do WhatsApp.
+3. **Formato de arquivo enxuto** – `.board` = zip com o JSON do quadro e as imagens em binário (WebP, deduplicadas), Ctrl+S para salvar (e Ctrl+Shift+S para salvar como), salvamento automático, exportação PNG e PDF.
 4. **Acabamento e v0.1** – fontes estilo mão (Excalifont, OFL), tema claro e escuro, atalhos, release.
 
 ## Por que Tauri
