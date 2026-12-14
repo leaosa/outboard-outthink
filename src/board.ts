@@ -2,6 +2,7 @@ import Konva from "konva";
 import { getStroke } from "perfect-freehand";
 import type { DropContent } from "./drop";
 import { animateGif, isGif } from "./gif";
+import { setupVideoHover, videoEmbed } from "./video";
 import { FONT_FAMILIES as FONT_CSS, renderMarkdown, type FontKind } from "./markdown";
 
 const CARD_WIDTH = 280;
@@ -130,6 +131,7 @@ export class Board {
     });
 
     this.updateDraggable();
+    setupVideoHover(this.stage);
   }
 
   // ---------- ferramentas ----------
@@ -500,7 +502,12 @@ export class Board {
     const previewed = new Set((content.previews ?? []).map((p) => p.url));
     for (const p of content.previews ?? []) {
       const el = p.image ? await loadImage(p.image) : null;
-      if (el) add(image(el, 160), 6);
+      if (el) {
+        const thumb = image(el, 160);
+        const embed = videoEmbed(p.url);
+        if (embed) thumb.setAttr("video", embed); // passa o mouse: toca a prévia sem som
+        add(thumb, 6);
+      }
       add(new Konva.Text({ x: PADDING, y, width: inner, text: p.title, fontSize: 15, fontStyle: "bold", fontFamily: FONT_CSS[font], lineHeight: 1.3, fill: "#1e1e1e", wrap: "word" }), 4);
       if (p.description) {
         add(new Konva.Text({ x: PADDING, y, width: inner, height: 13 * 1.35 * 3, text: p.description, fontSize: 13, fontFamily: FONT_CSS[font], lineHeight: 1.35, fill: "#6b6b6b", ellipsis: true }), 4);

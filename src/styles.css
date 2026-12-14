@@ -163,3 +163,8 @@ kbd {
 .chip { display: inline-flex; align-items: center; gap: 5px; }
 .chip .icon, .chip .icon svg { width: 14px; height: 14px; }
 .status-pill .icon, .status-pill .icon svg { width: 14px; height: 14px; color: #4a4a4a; }
+
+.video-hover {
+  position: fixed; z-index: 4; border: 0; border-radius: 8px; background: #000;
+  pointer-events: none; /* o quadro continua recebendo o mouse */
+}
