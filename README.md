@@ -72,7 +72,7 @@ fica guardado na pasta de dados do usuário, não ao lado do executável.
 
 ## Desenvolvimento
 
-Pré-requisitos: Node.js 20+, Rust estável e as dependências do Tauri para o seu
+Pré-requisitos: Node.js atual (o CI usa a versão mais recente), Rust estável e as dependências do Tauri para o seu
 sistema (https://tauri.app/start/prerequisites/).
 
 ```bash
