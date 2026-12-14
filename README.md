@@ -118,6 +118,16 @@ tarefas, citações e linha. A formatação que vem do WhatsApp (negrito, itáli
 riscado, listas) é convertida automaticamente. A fonte padrão é a manuscrita,
 e dá para trocar no menu (Manuscrita, Normal, Código).
 
+## Privacidade e assinatura
+
+O app não coleta dados nem envia telemetria; veja [PRIVACY.md](PRIVACY.md) para os acessos à internet
+(aviso de versão, prévia de links e vídeo). A assinatura dos instaladores segue a
+[política de assinatura de código](CODE_SIGNING_POLICY.md).
+
+Enquanto os instaladores não forem assinados, o Windows e o navegador mostram um aviso de "arquivo
+desconhecido". No Chrome: Downloads (Ctrl+J) → Manter → Manter mesmo assim. No SmartScreen:
+Mais informações → Executar assim mesmo.
+
 ## Licença
 
 GPL-3.0. Veja [LICENSE](LICENSE).
