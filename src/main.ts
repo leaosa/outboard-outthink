@@ -48,6 +48,35 @@ window.addEventListener("paste", (e) => {
   void board.addCard(board.toBoard(lastPointer.x, lastPointer.y), interpretDrop(report));
 });
 
+// Copiar (Ctrl+C) o cartão selecionado: texto, links e imagem.
+window.addEventListener("copy", (e) => {
+  const target = e.target as HTMLElement | null;
+  if (target?.closest("input, textarea, [contenteditable], .inspector")) return;
+  const data = board.selectedForClipboard();
+  if (!data || !e.clipboardData) return;
+  e.preventDefault();
+  e.clipboardData.setData("text/plain", data.text);
+  e.clipboardData.setData("text/html", data.html);
+  // Imagem como PNG de verdade, para colar em outros apps (WhatsApp, editores).
+  void data.png.then(async (blob) => {
+    if (!blob || typeof ClipboardItem === "undefined") return;
+    try {
+      const item: Record<string, Blob> = { "image/png": blob, "text/html": new Blob([data.html], { type: "text/html" }) };
+      if (data.text) item["text/plain"] = new Blob([data.text], { type: "text/plain" });
+      await navigator.clipboard.write([new ClipboardItem(item)]);
+    } catch {
+      // Sem suporte a imagem na área de transferência: fica o texto e o HTML.
+    }
+  });
+});
+
+window.addEventListener("keydown", (e) => {
+  const target = e.target as HTMLElement | null;
+  if (target?.closest("input, textarea, [contenteditable]")) return;
+  if (e.key === "Delete" || e.key === "Backspace") board.deleteSelected();
+  if (e.key === "Escape") board.select(null);
+});
+
 document.querySelector("#toggle-inspector")!.addEventListener("click", () => {
   inspector.classList.toggle("hidden");
 });

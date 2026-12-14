@@ -10,6 +10,8 @@ const MAX_SCALE = 8;
 export class Board {
   readonly stage: Konva.Stage;
   private layer: Konva.Layer;
+  private transformer: Konva.Transformer;
+  private selected: Konva.Group | null = null;
 
   constructor(container: HTMLDivElement) {
     this.stage = new Konva.Stage({
@@ -20,6 +22,19 @@ export class Board {
     });
     this.layer = new Konva.Layer();
     this.stage.add(this.layer);
+    this.transformer = new Konva.Transformer({
+      rotateEnabled: true,
+      keepRatio: true,
+      enabledAnchors: ["top-left", "top-right", "bottom-left", "bottom-right"],
+      borderStroke: "#6965db",
+      anchorStroke: "#6965db",
+    });
+    this.layer.add(this.transformer);
+
+    // Clicar no fundo tira a seleção.
+    this.stage.on("pointerdown", (e) => {
+      if (e.target === this.stage) this.select(null);
+    });
 
     window.addEventListener("resize", () => {
       this.stage.size({ width: window.innerWidth, height: window.innerHeight });
@@ -89,8 +104,50 @@ export class Board {
     group.add(bg);
     bg.moveToBottom();
 
-    group.on("dragstart", () => group.moveToTop());
+    group.setAttr("content", content);
+    group.on("pointerdown", () => this.select(group));
+    group.on("dragstart", () => {
+      group.moveToTop();
+      this.transformer.moveToTop();
+    });
     this.layer.add(group);
+    this.select(group);
+  }
+
+  select(group: Konva.Group | null) {
+    this.selected = group;
+    this.transformer.nodes(group ? [group] : []);
+    this.transformer.moveToTop();
+  }
+
+  /** Conteúdo do cartão selecionado, com as imagens já em PNG para copiar. */
+  selectedForClipboard(): { text: string; html: string; png: Promise<Blob | null> } | null {
+    const g = this.selected;
+    if (!g) return null;
+    const content = g.getAttr("content") as DropContent;
+    const imgs = g.find("Image") as Konva.Image[];
+    const dataUrls = imgs.map((i) => i.toDataURL({ pixelRatio: 1 / (i.getAbsoluteScale().x || 1) }));
+
+    const text = [content.text, ...content.urls].filter(Boolean).join("\n\n");
+    const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const html = [
+      ...dataUrls.map((u) => `<img src="${u}">`),
+      content.text ? `<p>${esc(content.text).replace(/\n/g, "<br>")}</p>` : "",
+      ...content.urls.map((u) => `<p><a href="${esc(u)}">${esc(u)}</a></p>`),
+    ].join("");
+    const png = imgs.length
+      ? new Promise<Blob | null>((resolve) => {
+          const c = imgs[0].toCanvas({ pixelRatio: 1 / (imgs[0].getAbsoluteScale().x || 1) });
+          c.toBlob((b) => resolve(b), "image/png");
+        })
+      : Promise.resolve(null);
+    return { text, html, png };
+  }
+
+  deleteSelected() {
+    if (!this.selected) return;
+    this.selected.destroy();
+    this.select(null);
   }
 }
 

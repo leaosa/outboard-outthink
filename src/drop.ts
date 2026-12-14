@@ -57,15 +57,24 @@ export function readDrop(dt: DataTransfer, source: DropReport["source"]): DropRe
 
 const URL_RE = /\bhttps?:\/\/[^\s<>"')]+/gi;
 
+/** Valores que são imagens embutidas (data:), não texto nem link de verdade. */
+const isDataUrl = (v: string) => /^\s*data:/i.test(v);
+
 export function interpretDrop(report: DropReport): DropContent {
   const get = (t: string) => report.types.find((x) => x.type === t)?.value ?? "";
   const html = get("text/html");
-  const plain = get("text/plain");
-  const uriList = get("text/uri-list");
+  // O WhatsApp manda a própria imagem em base64 como "texto" e como "link".
+  const plain = isDataUrl(get("text/plain")) ? "" : get("text/plain");
+  const uriList = isDataUrl(get("text/uri-list")) ? "" : get("text/uri-list");
 
   const urls = new Set<string>();
   const images: DropContent["images"] = [];
   let text = plain;
+
+  // Arquivos de imagem têm prioridade: são a imagem original, sem duplicar.
+  for (const f of report.files) {
+    if (f.objectUrl) images.push({ src: f.objectUrl, name: f.name });
+  }
 
   if (html) {
     const doc = new DOMParser().parseFromString(html, "text/html");
@@ -73,12 +82,17 @@ export function interpretDrop(report: DropReport): DropContent {
       const href = a.getAttribute("href") ?? "";
       if (/^https?:/i.test(href)) urls.add(href);
     });
-    doc.querySelectorAll("img[src]").forEach((img) => {
-      const src = img.getAttribute("src") ?? "";
-      // Imagens em data: podem ser usadas direto. Imagens blob: de outro app
-      // normalmente não carregam aqui, então ficam só registradas no relatório.
-      if (src.startsWith("data:image/") || /^https?:/i.test(src)) images.push({ src });
-    });
+    if (images.length === 0) {
+      const seen = new Set<string>();
+      doc.querySelectorAll("img[src]").forEach((img) => {
+        const src = img.getAttribute("src") ?? "";
+        // Imagens blob: de outro app não carregam aqui, então ficam só no relatório.
+        if ((src.startsWith("data:image/") || /^https?:/i.test(src)) && !seen.has(src)) {
+          seen.add(src);
+          images.push({ src });
+        }
+      });
+    }
     if (!text) text = doc.body.innerText ?? doc.body.textContent ?? "";
   }
 
@@ -90,14 +104,10 @@ export function interpretDrop(report: DropReport): DropContent {
     });
   for (const m of text.matchAll(URL_RE)) urls.add(m[0]);
 
-  for (const f of report.files) {
-    if (f.objectUrl) images.push({ src: f.objectUrl, name: f.name });
-  }
-
   // Se o texto é só o próprio link, não repetimos.
   if (urls.size === 1 && text.trim() === [...urls][0]) text = "";
 
-  return { text: text.trim(), urls: [...urls], images };
+  return { text: text.replace(/\r\n/g, "\n").trim(), urls: [...urls], images };
 }
 
 /** Versão do relatório sem URLs locais, para copiar e colar. */
