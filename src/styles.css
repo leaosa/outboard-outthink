@@ -221,3 +221,12 @@ kbd {
 .file-row .chip { justify-content: flex-start; }
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 30; max-width: 520px; padding: 8px 14px; border-radius: 10px; background: rgb(30 30 30 / 88%); color: #fff; font-size: 13px; box-shadow: 0 4px 16px rgb(0 0 0 / 20%); }
 .toast[hidden] { display: none; }
+
+/* Alinhamento: tudo dentro de um painel começa na mesma margem. */
+.toolbar-popover .menu-section { margin: 10px 0 6px; }
+.toolbar-popover .menu-row { padding: 0; }
+.toolbar-popover input[type="range"] { display: block; margin: 0; }
+.shortcuts-card kbd { background: #e9e9f0; }
+.shortcuts-card > button { margin-top: 4px; }
+.ask-buttons button:focus-visible, .shortcuts-card button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ask-buttons button.primary:focus { outline-color: rgb(105 101 219 / 45%); }
