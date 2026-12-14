@@ -7,6 +7,7 @@
  * e `interpretDrop` junta tudo em um único conteúdo: texto, links e imagens.
  */
 import type { LinkPreview } from "./preview";
+import { isVideo, mayAnimate } from "./gif";
 
 export interface DropFile {
   name: string;
@@ -83,6 +84,18 @@ export function interpretDrop(report: DropReport): DropContent {
 
   if (html) {
     const doc = new DOMParser().parseFromString(html, "text/html");
+
+    // Ao arrastar um GIF de um site, o navegador entrega uma cópia PNG parada como
+    // arquivo. O endereço original (GIF, WebP animado ou vídeo) vem no HTML: ele ganha.
+    const original = [
+      ...Array.from(doc.querySelectorAll("video[src], video source[src]"), (v) => ({ src: v.getAttribute("src") ?? "", type: "video/mp4" })),
+      ...Array.from(doc.querySelectorAll("img[src]"), (i) => ({ src: i.getAttribute("src") ?? "", type: "" })),
+    ].find((o) => /^https?:/i.test(o.src) && (isVideo(o.src) || o.type || !/\.(png|jpe?g)(\?|#|$)/i.test(o.src)));
+    const onlyStaticFile = images.length === 1 && /^image\/(png|jpeg|bmp)$/.test(images[0].type ?? "");
+    if (original && (images.length === 0 || onlyStaticFile) && mayAnimate(original.src, original.type || undefined)) {
+      images.length = 0;
+      images.push({ src: original.src, type: original.type || undefined });
+    }
     doc.querySelectorAll("a[href]").forEach((a) => {
       const href = a.getAttribute("href") ?? "";
       if (/^https?:/i.test(href)) urls.add(href);
@@ -105,6 +118,10 @@ export function interpretDrop(report: DropReport): DropContent {
     }
     if (!text) text = doc.body.innerText ?? doc.body.textContent ?? "";
   }
+
+  // Vídeo arrastado direto (ex.: "GIF" do Tenor em MP4) vem só como link.
+  const videoLink = uriList.split(/\r?\n/).find((u) => /^https?:/i.test(u) && isVideo(u.trim()));
+  if (videoLink && images.length === 0) images.push({ src: videoLink.trim(), type: "video/mp4" });
 
   uriList
     .split(/\r?\n/)

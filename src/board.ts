@@ -1,8 +1,9 @@
 import Konva from "konva";
 import { getStroke } from "perfect-freehand";
 import type { DropContent } from "./drop";
-import { animateGif, isGif } from "./gif";
+import { animateImage, isVideo, loadVideo, mayAnimate } from "./gif";
 import { setupVideoHover, videoEmbed } from "./video";
+import { localImage } from "./preview";
 import { FONT_FAMILIES as FONT_CSS, renderMarkdown, type FontKind } from "./markdown";
 
 const CARD_WIDTH = 280;
@@ -485,12 +486,24 @@ export class Board {
     };
 
     for (const img of content.images) {
-      const el = await loadImage(img.src);
+      if (isVideo(img.src, img.type)) {
+        const video = await loadVideo(img.src);
+        if (!video) continue;
+        const h = (video.videoHeight / video.videoWidth) * inner;
+        const node = new Konva.Image({ image: video, x: PADDING, y, width: inner, height: h, cornerRadius: 8 });
+        animateImage(node, img.src, img.type, video);
+        add(node, 8);
+        continue;
+      }
+      const animated = mayAnimate(img.src, img.type);
+      const src = await localImage(img.src); // imagens da web viram data: URL
+      if (src !== img.src) img.src = src;
+      const el = await loadImage(src);
       if (!el) continue;
       const node = image(el);
-      if (isGif(img.src, img.type)) {
-        node.crop(undefined as unknown as Konva.IRect); // GIF ocupa a área toda, sem recorte
-        animateGif(node, img.src);
+      if (animated || mayAnimate(src)) {
+        node.crop(undefined as unknown as Konva.IRect); // animação ocupa a área toda, sem recorte
+        animateImage(node, src, img.type);
       }
       add(node, 8);
     }

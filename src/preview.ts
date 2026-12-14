@@ -47,3 +47,17 @@ async function load(url: string): Promise<LinkPreview | null> {
     return null; // sem rede, página fora do ar ou bloqueada: fica só o link
   }
 }
+
+/**
+ * Baixa uma imagem da internet pelo lado nativo e devolve um data: URL.
+ * Assim GIFs da web podem ser decodificados (sem bloqueio de CORS) e o canvas
+ * continua podendo ser copiado. Sem rede ou fora do app, devolve o endereço original.
+ */
+export async function localImage(src: string): Promise<string> {
+  if (!/^https?:/i.test(src)) return src;
+  try {
+    return await invoke<string>("fetch_preview", { url: src, kind: "image" });
+  } catch {
+    return src;
+  }
+}
