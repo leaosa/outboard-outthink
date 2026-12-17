@@ -824,11 +824,11 @@ function loadGrid(): { grid: GridStyle; gridSize: number } {
   try {
     const v = JSON.parse(localStorage.getItem(GRID_KEY) ?? "{}");
     return {
-      grid: ["off", "dots", "lines"].includes(v.grid) ? v.grid : "off",
+      grid: ["off", "dots", "lines"].includes(v.grid) ? v.grid : "dots", // padrão: grade de pontos
       gridSize: GRID_SIZES.includes(v.gridSize) ? v.gridSize : 20,
     };
   } catch {
-    return { grid: "off", gridSize: 20 };
+    return { grid: "dots", gridSize: 20 };
   }
 }
 

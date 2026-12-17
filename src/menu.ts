@@ -92,6 +92,7 @@ export function setupMenu(board: Board, files: Files, toggleInspector: () => voi
     const { width, height } = menu.getBoundingClientRect();
     // Janela baixa: o menu fica com a altura da janela e o resto aparece rolando.
     menu.scrollTop = 0;
+    requestAnimationFrame(updateMore);
     menu.style.left = `${Math.max(8, Math.min(e.clientX, window.innerWidth - width - 8))}px`;
     const minTop = document.body.classList.contains("has-titlebar") ? 46 : 8; // abaixo da barra de título
     menu.style.top = `${Math.max(minTop, Math.min(e.clientY, window.innerHeight - height - 8))}px`;
@@ -214,7 +215,25 @@ export function setupMenu(board: Board, files: Files, toggleInspector: () => voi
     action("Inspetor de arrasto", "I", toggleInspector, "inspector");
     action("Atalhos de teclado", "?", showShortcuts, "keyboard");
     action("Procurar atualizações", "", () => void checkForUpdate(true), "update");
+
+    // Indicador de "tem mais embaixo": fica preso no pé do menu enquanto houver rolagem.
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "menu-more";
+    more.title = "Mais opções abaixo";
+    more.setAttribute("aria-label", "Mais opções abaixo");
+    more.append(icon("chevron-down"));
+    more.addEventListener("click", () => menu.scrollBy({ top: menu.clientHeight * 0.7, behavior: "smooth" }));
+    menu.append(more);
   }
+
+  /** Mostra a setinha só quando ainda há itens escondidos embaixo. */
+  function updateMore() {
+    const hidden = menu.scrollHeight - menu.scrollTop - menu.clientHeight > 4;
+    menu.classList.toggle("has-more", hidden);
+  }
+  menu.addEventListener("scroll", updateMore, { passive: true });
+  window.addEventListener("resize", () => !menu.hidden && updateMore());
 
   function section(text: string, ic?: IconName) {
     const el = document.createElement("div");

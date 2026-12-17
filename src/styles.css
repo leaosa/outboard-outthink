@@ -246,3 +246,15 @@ kbd {
 .text-panel { max-width: calc(100vw - 16px); box-sizing: border-box; }
 body.has-titlebar .context-menu { max-height: calc(100vh - 54px); }
 body.has-titlebar .shortcuts-card { max-height: calc(100vh - 86px); margin-top: 38px; }
+
+/* Setinha no pé do menu quando há mais itens abaixo (some ao chegar no fim). */
+.menu-more {
+  position: sticky; bottom: -6px; display: none; width: calc(100% + 12px); height: 34px;
+  margin: -34px -6px -6px; padding: 10px 0 0; border: 0; border-radius: 0 0 var(--radius) var(--radius);
+  background: linear-gradient(to bottom, rgb(255 255 255 / 0%), rgb(255 255 255 / 96%) 55%);
+  color: #3d3d3d; cursor: pointer; align-items: center; justify-content: center;
+}
+.menu-more .icon, .menu-more .icon svg { width: 18px; height: 18px; stroke-width: 2.2; }
+.menu-more:hover { color: var(--accent); background: linear-gradient(to bottom, rgb(255 255 255 / 0%), rgb(255 255 255 / 100%) 55%); }
+.context-menu.has-more .menu-more { display: flex; animation: menu-more-bob 1.6s ease-in-out 2; }
+@keyframes menu-more-bob { 50% { padding-top: 14px; } }
