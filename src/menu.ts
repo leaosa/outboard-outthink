@@ -90,8 +90,11 @@ export function setupMenu(board: Board, files: Files, toggleInspector: () => voi
     menu.hidden = false;
     // Mantém o menu dentro da janela.
     const { width, height } = menu.getBoundingClientRect();
-    menu.style.left = `${Math.min(e.clientX, window.innerWidth - width - 8)}px`;
-    menu.style.top = `${Math.min(e.clientY, window.innerHeight - height - 8)}px`;
+    // Janela baixa: o menu fica com a altura da janela e o resto aparece rolando.
+    menu.scrollTop = 0;
+    menu.style.left = `${Math.max(8, Math.min(e.clientX, window.innerWidth - width - 8))}px`;
+    const minTop = document.body.classList.contains("has-titlebar") ? 46 : 8; // abaixo da barra de título
+    menu.style.top = `${Math.max(minTop, Math.min(e.clientY, window.innerHeight - height - 8))}px`;
   });
 
   function build(onItem: boolean) {
