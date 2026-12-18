@@ -8,6 +8,7 @@ import { GRID_SIZES, isTyping, nextGrid, type Board, type BrushType, type GridSt
 import type { FontKind } from "./markdown";
 import { icon, type IconName } from "./icons";
 import { COLORS, setupToolbar, toolbarVisible } from "./toolbar";
+import { openLink } from "./preview";
 import type { Files } from "./files";
 
 
@@ -36,7 +37,8 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: "Ctrl+V", label: "Colar no quadro" },
   { keys: "Delete", label: "Apagar o item selecionado" },
   { keys: "Ctrl+Shift+↑ / ↓", label: "Trazer para frente / enviar para trás" },
-  { keys: "Duplo clique", label: "Editar um texto" },
+  { keys: "Duplo clique", label: "Editar um texto / recortar uma imagem" },
+  { keys: "Ctrl+clique", label: "Abrir um link no navegador" },
   { keys: "Clique fora / Ctrl+Enter / Esc", label: "Terminar de editar o texto" },
   { keys: "Espaço + arrastar", label: "Mover o quadro com qualquer ferramenta" },
   { keys: "Roda do mouse", label: "Zoom" },
@@ -103,6 +105,9 @@ export function setupMenu(board: Board, files: Files, toggleInspector: () => voi
     const s = board.settings;
 
     if (onItem) {
+      const links = board.selectedLinks();
+      if (links.length) action(links.length > 1 ? "Abrir o primeiro link" : "Abrir link", "Ctrl+clique", () => void openLink(links[0]).catch(() => {}), "link");
+      if (board.canRefreshPreview()) action("Atualizar prévia do link", "", () => void board.refreshSelectedPreview(), "update");
       action("Copiar", "Ctrl+C", () => document.execCommand("copy"), "copy");
       action("Trazer para frente", "Ctrl+Shift+↑", () => board.bringToFront(), "front");
       action("Enviar para trás", "Ctrl+Shift+↓", () => board.sendToBack(), "back");

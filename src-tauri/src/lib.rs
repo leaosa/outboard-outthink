@@ -1,6 +1,6 @@
 //! Lado nativo do Outboard Outthink.
 //!
-//! O único acesso à rede é `fetch_preview`, usado para montar a prévia de links:
+//! O único acesso à rede é `fetch_preview` (e `open_url`, que só abre o navegador quando a pessoa pede), usado para montar a prévia de links:
 //! baixa o HTML da página (para ler título, descrição e imagem) ou a imagem da
 //! prévia. Fica no Rust porque o WebView bloquearia essas buscas por CORS.
 //!
@@ -47,30 +47,69 @@ fn check_url(raw: &str) -> Result<url::Url, String> {
     Ok(u)
 }
 
-async fn read_limited(mut res: reqwest::Response, max: usize) -> Result<Vec<u8>, String> {
+/// Lê o corpo até `max` bytes. `strict`: passar do limite é erro (imagem cortada não abre).
+async fn read_limited(mut res: reqwest::Response, max: usize, strict: bool) -> Result<Vec<u8>, String> {
     let mut buf = Vec::new();
     while let Some(chunk) = res.chunk().await.map_err(|e| e.to_string())? {
-        let room = max.saturating_sub(buf.len());
-        buf.extend_from_slice(&chunk[..chunk.len().min(room)]);
-        if buf.len() >= max {
+        if buf.len() + chunk.len() > max {
+            if strict {
+                return Err("arquivo grande demais".into());
+            }
+            buf.extend_from_slice(&chunk[..max - buf.len()]);
             break;
         }
+        buf.extend_from_slice(&chunk);
     }
     Ok(buf)
 }
 
-/// `kind = "html"` devolve o texto da página; `kind = "image"` devolve um data: URL.
+/// Texto da página no encoding certo (muito site brasileiro ainda usa ISO-8859-1).
+fn decode_html(bytes: &[u8], content_type: &str) -> String {
+    let from_header = content_type
+        .split(';')
+        .find_map(|p| p.trim().strip_prefix("charset="))
+        .map(|c| c.trim_matches('"').to_string());
+    let from_meta = || {
+        let head = String::from_utf8_lossy(&bytes[..bytes.len().min(4096)]).to_ascii_lowercase();
+        let i = head.find("charset=")? + 8;
+        let rest = head[i..].trim_start_matches(['"', '\'']);
+        let end = rest.find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))?;
+        Some(rest[..end].to_string())
+    };
+    let label = from_header.or_else(from_meta).unwrap_or_else(|| "utf-8".into());
+    let enc = encoding_rs::Encoding::for_label(label.as_bytes()).unwrap_or(encoding_rs::UTF_8);
+    enc.decode(bytes).0.into_owned()
+}
+
+/// `kind = "html"` devolve o texto da página; `"json"` o texto (oEmbed);
+/// `"image"` devolve um data: URL.
 #[tauri::command]
 async fn fetch_preview(url: String, kind: String) -> Result<String, String> {
     let u = check_url(&url)?;
     let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(8))
-        .redirect(reqwest::redirect::Policy::limited(5))
-        .user_agent("Mozilla/5.0 (compatible; OutboardOutthink/0.1; +link-preview)")
+        .timeout(Duration::from_secs(10))
+        // Cada redirecionamento passa pela mesma checagem (nunca cai na rede local).
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            if attempt.previous().len() >= 5 {
+                attempt.error("redirecionamentos demais")
+            } else if check_url(attempt.url().as_str()).is_err() {
+                attempt.stop()
+            } else {
+                attempt.follow()
+            }
+        }))
+        // Navegador comum: muitos sites recusam ou escondem as tags de prévia para robôs.
+        .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 OutboardOutthink/0.1")
         .build()
         .map_err(|e| e.to_string())?;
+    let accept = match kind.as_str() {
+        "image" => "image/avif,image/webp,image/*,*/*;q=0.8",
+        "json" => "application/json,*/*;q=0.5",
+        _ => "text/html,application/xhtml+xml,*/*;q=0.8",
+    };
     let res = client
         .get(u)
+        .header("Accept", accept)
         .header("Accept-Language", "pt-BR,pt;q=0.9,en;q=0.8")
         .send()
         .await
@@ -78,31 +117,46 @@ async fn fetch_preview(url: String, kind: String) -> Result<String, String> {
     if !res.status().is_success() {
         return Err(format!("HTTP {}", res.status()));
     }
-    let mime = res
+    let content_type = res
         .headers()
         .get(reqwest::header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
         .unwrap_or("")
-        .split(';')
-        .next()
-        .unwrap_or("")
-        .trim()
         .to_string();
+    let mime = content_type.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
 
-    if kind == "image" {
-        if !mime.starts_with("image/") {
-            return Err("não é imagem".into());
+    match kind.as_str() {
+        "image" => {
+            if !mime.starts_with("image/") && !mime.starts_with("video/") {
+                return Err("não é imagem".into());
+            }
+            let bytes = read_limited(res, MAX_IMAGE, true).await?;
+            let b64 = base64::engine::general_purpose::STANDARD.encode(bytes);
+            Ok(format!("data:{mime};base64,{b64}"))
         }
-        let bytes = read_limited(res, MAX_IMAGE).await?;
-        let b64 = base64::engine::general_purpose::STANDARD.encode(bytes);
-        return Ok(format!("data:{mime};base64,{b64}"));
+        "json" => {
+            let bytes = read_limited(res, MAX_HTML, true).await?;
+            Ok(String::from_utf8_lossy(&bytes).into_owned())
+        }
+        _ => {
+            if !mime.is_empty() && !mime.contains("html") {
+                return Err("não é página".into());
+            }
+            let bytes = read_limited(res, MAX_HTML, false).await?;
+            Ok(decode_html(&bytes, &content_type))
+        }
     }
+}
 
-    if !mime.is_empty() && !mime.contains("html") {
-        return Err("não é página".into());
+/// Abre um link no navegador padrão (só quando a pessoa pede: Ctrl+clique ou menu).
+#[tauri::command]
+fn open_url(app: AppHandle, url: String) -> Result<(), String> {
+    let u = url::Url::parse(&url).map_err(|_| "endereço inválido".to_string())?;
+    if u.scheme() != "http" && u.scheme() != "https" {
+        return Err("só http e https".into());
     }
-    let bytes = read_limited(res, MAX_HTML).await?;
-    Ok(String::from_utf8_lossy(&bytes).into_owned())
+    use tauri_plugin_opener::OpenerExt;
+    app.opener().open_url(u.as_str(), None::<&str>).map_err(|e| e.to_string())
 }
 
 // ---------- arquivos .board ----------
@@ -217,9 +271,11 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(StartupFile(Mutex::new(board_arg(&args, &cwd))))
         .invoke_handler(tauri::generate_handler![
             fetch_preview,
+            open_url,
             read_board,
             write_board,
             read_session,
@@ -228,4 +284,24 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decodifica_latin1_e_utf8() {
+        let latin1 = b"<meta charset=\"iso-8859-1\"><title>Cora\xe7\xe3o</title>";
+        assert!(decode_html(latin1, "text/html").contains("Coração"));
+        assert!(decode_html("<title>Coração</title>".as_bytes(), "text/html; charset=utf-8").contains("Coração"));
+        assert!(decode_html(b"<title>Cora\xe7\xe3o</title>", "text/html; charset=ISO-8859-1").contains("Coração"));
+    }
+
+    #[test]
+    fn bloqueia_rede_local() {
+        assert!(check_url("http://192.168.0.1/").is_err());
+        assert!(check_url("file:///etc/passwd").is_err());
+        assert!(check_url("https://example.com/").is_ok());
+    }
 }

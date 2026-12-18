@@ -4,7 +4,6 @@ import { setupMenu } from "./menu";
 import { setupFiles } from "./files";
 import { setupTitlebar } from "./titlebar";
 import { checkForUpdate } from "./updates";
-import { getPreview } from "./preview";
 import { interpretDrop, readDrop, serializeReports, type DropContent, type DropReport } from "./drop";
 
 await loadFonts(); // medir textos só depois que a fonte manuscrita carregar
@@ -18,9 +17,7 @@ const reports: DropReport[] = [];
 /** Põe o cartão no quadro na hora e, se tiver link, completa com a prévia depois. */
 async function placeCard(at: { x: number; y: number }, content: DropContent) {
   const group = await board.addCard(at, content);
-  if (!group || !board.settings.linkPreview || content.urls.length === 0) return;
-  const previews = (await Promise.all(content.urls.slice(0, 3).map(getPreview))).filter((p) => p !== null);
-  if (previews.length) await board.updateCard(group, { ...content, previews });
+  if (group && board.settings.linkPreview) await board.loadPreviews(group);
 }
 
 // Sem isto o navegador interno abriria o arquivo arrastado em vez de soltar no quadro.

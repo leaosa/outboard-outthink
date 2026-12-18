@@ -35,7 +35,8 @@ pincel, tamanho, cor, snapping, inspetor de arrasto e a lista de atalhos).
 | Ctrl+C / Ctrl+V | Copiar o item selecionado / colar no quadro |
 | Delete | Apagar o item selecionado |
 | Ctrl+Shift+↑ / ↓ | Trazer para frente / enviar para trás |
-| Duplo clique | Editar um texto |
+| Duplo clique | Editar um texto / recortar uma imagem |
+| Ctrl+clique | Abrir um link no navegador |
 | Espaço + arrastar | Mover o quadro com qualquer ferramenta |
 | Ctrl+ / Ctrl− / Ctrl+0 | Aumentar / diminuir o zoom / voltar a 100% |
 | L | Prévia de links (liga/desliga) |
@@ -96,6 +97,11 @@ Quando um link chega por arrasto ou Ctrl+V, o cartão aparece na hora e depois
 ganha título, descrição, imagem e nome do site, lidos da própria página. Para
 isso o app acessa o endereço do link. Dá para desligar no menu (tecla L).
 Endereços da rede local nunca são acessados.
+
+YouTube, X/Twitter, TikTok, Spotify, Vimeo, Dailymotion e Reddit usam o oEmbed oficial
+desses sites, que funciona mesmo quando a página não tem as tags de prévia. Páginas em
+ISO-8859-1 mantêm os acentos. Ctrl+clique num link (ou "Abrir link" no menu) abre no
+navegador; "Atualizar prévia do link" busca de novo.
 
 Em links do YouTube e do Dailymotion, deixar o mouse 5 segundos na miniatura toca uma
 prévia do vídeo, sempre sem som, usando o player oficial embutido. Ao tirar o

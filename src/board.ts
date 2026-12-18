@@ -3,7 +3,8 @@ import { getStroke } from "perfect-freehand";
 import type { DropContent } from "./drop";
 import { animateImage, isVideo, loadVideo, mayAnimate } from "./gif";
 import { setupVideoHover, videoEmbed } from "./video";
-import { localImage } from "./preview";
+import { getPreview, localImage, openLink } from "./preview";
+import { openCropper } from "./crop";
 import { FONT_FAMILIES as FONT_CSS, renderMarkdown, type FontKind } from "./markdown";
 import { FORMAT, FORMAT_VERSION, type BoardDoc, type BoardItem } from "./format";
 
@@ -141,12 +142,34 @@ export class Board {
 
     this.stage.on("dblclick dbltap", (e) => {
       const item = itemOf(e.target);
-      if (isTextItem(item)) this.editText(item);
+      if (isTextItem(item)) return this.editText(item);
+      // Duplo clique numa imagem do cartão: recortar.
+      const index = (e.target as Konva.Node).getAttr("imageIndex") as number | undefined;
+      if (item instanceof Konva.Group && index !== undefined && this.settings.tool !== "draw") void this.cropImage(item, index);
     });
 
     this.updateDraggable();
     setupVideoHover(this.stage);
     this.stage.on("xChange yChange scaleXChange", () => this.drawGrid());
+
+    // Links: Ctrl+clique abre no navegador. Passar o mouse mostra a mãozinha e a dica.
+    const hrefOf = (node: Konva.Node | null) => {
+      for (let n = node; n && n !== this.stage; n = n.getParent()) {
+        const h = n.getAttr("href") as string | undefined;
+        if (h) return h;
+      }
+      return "";
+    };
+    this.stage.on("click tap", (e) => {
+      const href = hrefOf(e.target);
+      if (href && (e.evt.ctrlKey || e.evt.metaKey)) void openLink(href).catch(() => {});
+    });
+    this.stage.on("mouseover", (e) => {
+      const href = hrefOf(e.target);
+      const el = this.stage.container();
+      el.title = href ? `Ctrl+clique para abrir: ${href}` : "";
+      el.style.cursor = href && this.settings.tool !== "draw" ? "pointer" : this.toolCursor();
+    });
     this.drawGrid();
   }
 
@@ -179,8 +202,37 @@ export class Board {
     this.settings.tool = tool;
     if (tool !== "select") this.select(null);
     this.updateDraggable();
-    this.stage.container().style.cursor = tool === "draw" ? "crosshair" : tool === "text" ? "text" : "default";
+    this.stage.container().style.cursor = this.toolCursor();
     this.onChange();
+  }
+
+  private toolCursor() {
+    const tool = this.settings.tool;
+    return tool === "draw" ? "crosshair" : tool === "text" ? "text" : "default";
+  }
+
+  // ---------- links ----------
+
+  /** Links do item selecionado: os do cartão e os do Markdown de um texto. */
+  selectedLinks(): string[] {
+    const n = this.selected;
+    if (!n) return [];
+    const content = n.getAttr("content") as DropContent | undefined;
+    const fromText = (md: string) => [...md.matchAll(/\bhttps?:\/\/[^\s<>"')\]]+/gi)].map((m) => m[0]);
+    const links = content ? [...content.urls, ...fromText(content.text)] : isTextItem(n) ? fromText(n.getAttr("markdown") as string) : [];
+    return [...new Set(links)];
+  }
+
+  /** O item selecionado é um cartão com link (dá para buscar a prévia de novo). */
+  canRefreshPreview() {
+    const content = this.selected?.getAttr("content") as DropContent | undefined;
+    return !!content && content.urls.length > 0;
+  }
+
+  refreshSelectedPreview() {
+    const n = this.selected;
+    if (n instanceof Konva.Group) return this.loadPreviews(n, true);
+    return Promise.resolve(false);
   }
 
   update(patch: Partial<Settings>) {
@@ -558,6 +610,38 @@ export class Board {
     this.onEdit();
   }
 
+  /** Abre o recorte de uma imagem do cartão; aplicar e voltar ficam no desfazer. */
+  async cropImage(group: Konva.Group, index: number) {
+    const content = group.getAttr("content") as DropContent | undefined;
+    const img = content?.images[index];
+    if (!content || !img) return;
+    const result = await openCropper(img.src, img.crop, isVideo(img.src, img.type));
+    if (result === null) return;
+    const before = img.crop;
+    const after = result === "reset" ? undefined : result;
+    if (JSON.stringify(before) === JSON.stringify(after)) return;
+    const apply = (c: typeof before) => {
+      const next = { ...content, images: content.images.map((im, i) => (i === index ? { ...im, crop: c } : im)) };
+      if (!c) delete next.images[index].crop;
+      void this.fillCard(group, next).then(() => {
+        this.transformer.forceUpdate();
+        this.layer.batchDraw();
+      });
+    };
+    apply(after);
+    this.record({ undo: () => apply(before), redo: () => apply(after) });
+  }
+
+  /** Busca a prévia dos links do cartão (até 3). `fresh`: busca de novo, ignorando a memória. */
+  async loadPreviews(group: Konva.Group, fresh = false) {
+    const content = group.getAttr("content") as DropContent | undefined;
+    if (!content || content.urls.length === 0) return false;
+    const previews = (await Promise.all(content.urls.slice(0, 3).map((u) => getPreview(u, fresh)))).filter((p) => p !== null);
+    if (!previews.length) return false;
+    await this.updateCard(group, { ...content, previews });
+    return true;
+  }
+
   private async fillCard(group: Konva.Group, content: DropContent) {
     group.setAttr("content", content); // guardado mesmo se a imagem não carregar
     const inner = CARD_WIDTH - PADDING * 2;
@@ -584,12 +668,19 @@ export class Board {
       });
     };
 
-    for (const img of content.images) {
+    // Recorte feito pela pessoa (duplo clique na imagem), em pixels da imagem original.
+    const userCrop = (img: DropContent["images"][number], nw: number, nh: number) =>
+      img.crop ? { x: img.crop.x * nw, y: img.crop.y * nh, width: img.crop.w * nw, height: img.crop.h * nh } : null;
+
+    for (const [index, img] of content.images.entries()) {
       if (isVideo(img.src, img.type)) {
         const video = await loadVideo(img.src);
         if (!video) continue;
-        const h = (video.videoHeight / video.videoWidth) * inner;
+        const c = userCrop(img, video.videoWidth, video.videoHeight);
+        const h = c ? (c.height / c.width) * inner : (video.videoHeight / video.videoWidth) * inner;
         const node = new Konva.Image({ image: video, x: PADDING, y, width: inner, height: h, cornerRadius: 8 });
+        if (c) node.crop(c);
+        node.setAttr("imageIndex", index);
         animateImage(node, img.src, img.type, video);
         add(node, 8);
         continue;
@@ -600,8 +691,14 @@ export class Board {
       const el = await loadImage(src);
       if (!el) continue;
       const node = image(el);
+      const c = userCrop(img, el.naturalWidth, el.naturalHeight);
+      if (c) {
+        node.crop(c);
+        node.height((c.height / c.width) * inner);
+      }
+      node.setAttr("imageIndex", index);
       if (animated || mayAnimate(src)) {
-        node.crop(undefined as unknown as Konva.IRect); // animação ocupa a área toda, sem recorte
+        if (!c) node.crop(undefined as unknown as Konva.IRect); // animação ocupa a área toda, sem recorte
         animateImage(node, src, img.type);
       }
       add(node, 8);
@@ -620,18 +717,22 @@ export class Board {
       if (el) {
         const thumb = image(el, 160);
         if (embed) thumb.setAttr("video", embed); // passa o mouse: toca a prévia sem som
+        thumb.setAttr("href", p.url);
         add(thumb, 6);
       }
-      add(new Konva.Text({ x: PADDING, y, width: inner, text: p.title, fontSize: 15, fontStyle: "bold", fontFamily: FONT_CSS[font], lineHeight: 1.3, fill: "#1e1e1e", wrap: "word" }), 4);
+      add(new Konva.Text({ x: PADDING, y, width: inner, text: p.title, fontSize: 15, fontStyle: "bold", fontFamily: FONT_CSS[font], lineHeight: 1.3, fill: "#1e1e1e", wrap: "word", href: p.url } as Konva.TextConfig), 4);
       if (p.description) {
-        add(new Konva.Text({ x: PADDING, y, width: inner, height: 13 * 1.35 * 3, text: p.description, fontSize: 13, fontFamily: FONT_CSS[font], lineHeight: 1.35, fill: "#6b6b6b", ellipsis: true }), 4);
+        // Até 3 linhas; descrição curta ocupa só o que precisa (sem buraco no cartão).
+        const desc = new Konva.Text({ x: PADDING, y, width: inner, text: p.description, fontSize: 13, fontFamily: FONT_CSS[font], lineHeight: 1.35, fill: "#6b6b6b", ellipsis: true });
+        if (desc.height() > 13 * 1.35 * 3) desc.height(13 * 1.35 * 3);
+        add(desc, 4);
       }
-      add(new Konva.Text({ x: PADDING, y, width: inner, text: p.site, fontSize: 12, fontFamily: FONT_CSS[font], fill: "#6965db", url: p.url } as Konva.TextConfig), 10);
+      add(new Konva.Text({ x: PADDING, y, width: inner, text: p.site, fontSize: 12, fontFamily: FONT_CSS[font], fill: "#6965db", href: p.url } as Konva.TextConfig), 10);
     }
 
     for (const url of content.urls) {
       if (previewed.has(url) || content.text.includes(url)) continue; // o link já aparece no texto
-      add(new Konva.Text({ x: PADDING, y, width: inner, text: url, fontSize: 13, fontFamily: FONT_CSS[font], fill: "#6965db", textDecoration: "underline" }), 6);
+      add(new Konva.Text({ x: PADDING, y, width: inner, text: url, fontSize: 13, fontFamily: FONT_CSS[font], fill: "#6965db", textDecoration: "underline", href: url } as Konva.TextConfig), 6);
     }
 
     if (parts.length === 0) return false;

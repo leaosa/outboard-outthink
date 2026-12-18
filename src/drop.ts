@@ -29,7 +29,8 @@ export interface DropReport {
 export interface DropContent {
   text: string;
   urls: string[];
-  images: { src: string; name?: string; type?: string }[];
+  /** `crop`: recorte feito no app, em frações (0 a 1) da imagem. */
+  images: { src: string; name?: string; type?: string; crop?: { x: number; y: number; w: number; h: number } }[];
   /** Prévias dos links, preenchidas depois que a página responde. */
   previews?: LinkPreview[];
   /** Fonte do cartão, guardada para não mudar quando a prévia chegar. */
