@@ -20,6 +20,7 @@ describe("formato .board", () => {
   it("salva e abre de novo igual", async () => {
     const d = doc([
       { type: "text", x: 10, y: 20, markdown: "**oi**", fontSize: 24, color: "#1e1e1e", font: "hand" },
+      { type: "text", x: 10, y: 90, markdown: "com quebra", fontSize: 24, color: "#1e1e1e", font: "hand", wrapWidth: 320 },
       { type: "card", x: 0, y: 0, content: { text: "foto", urls: [], images: [{ src: PNG }] } },
     ], { view: { x: 1, y: 2, scale: 1.5 } });
     const { doc: back, newer } = await roundTrip(d);

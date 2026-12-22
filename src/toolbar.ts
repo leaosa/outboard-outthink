@@ -76,7 +76,10 @@ export function setupToolbar(board: Board, files: Files, actions: { toggleInspec
       button("save", "Salvar (Ctrl+S)", () => void files.save()),
     ]);
     group([button("undo", "Desfazer (Ctrl+Z)", () => board.undo()), button("redo", "Refazer (Ctrl+Shift+Z)", () => board.redo())]);
+    const wrap = button("wrap", "Quebra automática de texto (Q)", () => board.toggleWrap(), board.wrapOn, true);
+    wrap.addEventListener("mousedown", (e) => e.preventDefault()); // não tira o foco do texto em edição
     group([
+      wrap,
       button(s.grid === "dots" ? "dots" : s.grid === "lines" ? "grid" : "grid-off", "Grade: nenhuma, pontos, linhas (Shift+G)", () =>
         board.update({ grid: nextGrid(board.settings.grid) }), s.grid !== "off", true),
       button("snap", "Snapping (G)", () => board.update({ snap: !board.settings.snap }), s.snap, true),

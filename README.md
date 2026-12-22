@@ -29,6 +29,7 @@ pincel, tamanho, cor, snapping, inspetor de arrasto e a lista de atalhos).
 | V / T / D | Selecionar, texto, desenho livre |
 | 1 / 2 / 3 | Caneta, marcador, marca-texto |
 | [ / ] | Diminuir / aumentar o pincel |
+| Q | Quebra automática do texto selecionado; sem seleção, dos textos novos |
 | G | Snapping (grade e alinhamento com outros itens) |
 | Shift+G | Grade visível: nenhuma, pontos, linhas (tamanho no menu) |
 | Ctrl+Z / Ctrl+Shift+Z | Desfazer / refazer |
@@ -130,6 +131,9 @@ Textos digitados (ferramenta T) e cartões aceitam Markdown simples: títulos,
 tarefas, citações e linha. A formatação que vem do WhatsApp (negrito, itálico,
 riscado, listas) é convertida automaticamente. A fonte padrão é a manuscrita,
 e dá para trocar no menu (Manuscrita, Normal, Código).
+
+Com a **quebra automática** ligada (tecla Q, menu ou barra lateral), o texto quebra na largura
+da caixa. Arraste as alças dos lados para mudar a largura; as dos cantos aumentam a letra.
 
 ## Privacidade e assinatura
 

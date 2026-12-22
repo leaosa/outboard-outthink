@@ -13,6 +13,11 @@ const PADDING = 12;
 const MIN_SCALE = 0.1;
 const MAX_SCALE = 8;
 const SNAP_DISTANCE = 6; // em pixels de tela
+/** Largura inicial e mínima da caixa com quebra automática, em múltiplos do tamanho da letra. */
+const WRAP_DEFAULT = 20;
+const WRAP_MIN = 4;
+const CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"];
+const SIDES = ["middle-left", "middle-right"];
 
 export type Tool = "select" | "text" | "draw";
 export type BrushType = "caneta" | "marcador" | "marca-texto";
@@ -28,6 +33,8 @@ export interface Settings {
   snap: boolean;
   linkPreview: boolean;
   font: FontKind;
+  /** Textos novos já nascem com quebra automática. */
+  wrap: boolean;
   /** Grade visível no fundo; o snapping usa o mesmo tamanho. */
   grid: GridStyle;
   gridSize: number;
@@ -44,7 +51,7 @@ const BRUSHES: Record<BrushType, { thinning: number; scale: number; opacity: num
 export class Board {
   readonly stage: Konva.Stage;
   readonly settings: Settings = {
-    tool: "select", brush: "caneta", size: 6, color: "#1e1e1e", snap: false, linkPreview: true, font: "hand",
+    tool: "select", brush: "caneta", size: 6, color: "#1e1e1e", snap: false, linkPreview: true, font: "hand", wrap: false,
     ...loadGrid(),
   };
   onChange: () => void = () => {};
@@ -66,10 +73,13 @@ export class Board {
     this.layer = new Konva.Layer();
     this.guides = new Konva.Layer({ listening: false });
     this.stage.add(this.layer, this.guides);
+    let side: SideDrag | null = null;
     this.transformer = new Konva.Transformer({
       rotateEnabled: true,
       keepRatio: true,
-      enabledAnchors: ["top-left", "top-right", "bottom-left", "bottom-right"],
+      enabledAnchors: CORNERS,
+      // Alças laterais mudam a largura do texto (resizeText), sem esticar as letras.
+      boundBoxFunc: (old, next) => (side ? old : next),
       borderStroke: "#6965db",
       anchorStroke: "#6965db",
     });
@@ -77,12 +87,26 @@ export class Board {
     let before: Pose | null = null;
     this.transformer.on("transformstart", () => {
       const n = this.transformer.nodes()[0];
-      if (n) before = pose(n);
+      if (!n) return;
+      before = pose(n);
+      const anchor = this.transformer.getActiveAnchor();
+      const pointer = this.stage.getRelativePointerPosition();
+      if (isTextItem(n) && pointer && SIDES.includes(anchor ?? "")) {
+        const toLocal = n.getTransform().copy().invert();
+        side = { left: anchor === "middle-left", from: before, width: n.getAttr("wrapWidth") as number, toLocal, startX: toLocal.point(pointer).x };
+      }
+    });
+    this.transformer.on("transform", () => {
+      const n = this.transformer.nodes()[0];
+      const pointer = this.stage.getRelativePointerPosition();
+      if (side && pointer && isTextItem(n)) this.resizeText(n, side, side.toLocal.point(pointer).x - side.startX);
     });
     this.transformer.on("transformend", () => {
       const n = this.transformer.nodes()[0];
-      if (n && before) this.recordPose(n, before);
+      if (side && before && isTextItem(n)) this.recordResize(n, before, side.width);
+      else if (n && before) this.recordPose(n, before);
       before = null;
+      side = null;
     });
 
     window.addEventListener("resize", () => {
@@ -405,13 +429,82 @@ export class Board {
   /** Redesenha um texto do quadro a partir do Markdown guardado nele. */
   private drawText(group: Konva.Group) {
     const a = group.getAttrs() as TextAttrs;
-    const { group: md, width, height } = renderMarkdown(a.markdown, { fontSize: a.fontSize, color: a.color, font: a.font });
+    const { group: md, width, height } = renderMarkdown(a.markdown, { width: a.wrapWidth, fontSize: a.fontSize, color: a.color, font: a.font });
     group.destroyChildren();
     // Área invisível para clicar em qualquer ponto do texto, não só nas letras.
     group.add(new Konva.Rect({ width, height, fill: "rgba(0,0,0,0)" }), ...md.getChildren());
     md.destroy();
+    if (group === this.selected) this.updateAnchors();
     this.transformer.forceUpdate();
   }
+
+  // ---------- quebra automática de texto ----------
+
+  /** Texto que o botão de quebra automática muda: o que está em edição ou o selecionado. */
+  private wrapTarget(): Konva.Group | null {
+    return this.editor?.group ?? (isTextItem(this.selected) ? this.selected : null);
+  }
+
+  /** Estado do botão: o do texto selecionado ou, sem texto, o dos textos novos. */
+  get wrapOn() {
+    const g = this.wrapTarget();
+    return g ? g.getAttr("wrapWidth") !== undefined : this.settings.wrap;
+  }
+
+  /** Há um texto selecionado (ou em edição) para o botão mudar. */
+  get wrapsSelection() {
+    return this.wrapTarget() !== null;
+  }
+
+  /** Liga ou desliga a quebra no texto selecionado; sem texto selecionado, nos próximos textos. */
+  toggleWrap() {
+    const g = this.wrapTarget();
+    if (!g) return this.update({ wrap: !this.settings.wrap });
+    const { wrapWidth: before, lastWrapWidth, fontSize } = g.getAttrs() as TextAttrs;
+    // Religar volta à última largura; na primeira vez, a atual, limitada para a quebra aparecer.
+    const natural = Math.ceil(g.findOne("Rect")!.width()) + 1;
+    const after = before === undefined
+      ? lastWrapWidth ?? Math.max(fontSize * WRAP_MIN, Math.min(natural, fontSize * WRAP_DEFAULT))
+      : undefined;
+    const apply = (width: number | undefined) => {
+      g.setAttrs({ wrapWidth: width, lastWrapWidth: width ?? before ?? after });
+      this.drawText(g);
+      this.onChange();
+    };
+    apply(after);
+    this.editor?.sync();
+    if (!this.editor?.isNew) this.record({ undo: () => apply(before), redo: () => apply(after) });
+  }
+
+  /** Arrasta a lateral da caixa: o texto se reajusta e o lado oposto fica parado. */
+  private resizeText(group: Konva.Group, drag: SideDrag, dx: number) {
+    const min = (group.getAttr("fontSize") as number) * WRAP_MIN;
+    const width = Math.max(min, drag.width + (drag.left ? -dx : dx));
+    group.setAttrs({ ...drag.from, wrapWidth: width });
+    if (drag.left) group.position(drag.toLocal.copy().invert().point({ x: drag.width - width, y: 0 }));
+    this.drawText(group);
+  }
+
+  private recordResize(group: Konva.Group, from: Pose, width: number) {
+    const after = pose(group), widthAfter = group.getAttr("wrapWidth") as number;
+    const apply = (p: Pose, w: number) => {
+      group.setAttrs({ ...p, wrapWidth: w });
+      this.drawText(group);
+    };
+    this.record({ undo: () => apply(from, width), redo: () => apply(after, widthAfter) });
+  }
+
+  /** Alças laterais só aparecem em texto com quebra automática. */
+  private updateAnchors() {
+    const wraps = isTextItem(this.selected) && this.selected.getAttr("wrapWidth") !== undefined;
+    const anchors = wraps ? [...CORNERS, ...SIDES] : CORNERS;
+    if (this.transformer.enabledAnchors().length !== anchors.length) this.transformer.enabledAnchors(anchors);
+  }
+
+  // ---------- edição de texto ----------
+
+  /** Texto em edição, para o botão de quebra agir nele sem fechar o editor. */
+  private editor: { group: Konva.Group; isNew: boolean; sync: () => void } | null = null;
 
   /** Fecha a edição de texto aberta (clicar fora do texto). */
   private closeEditor: (() => void) | null = null;
@@ -431,6 +524,7 @@ export class Board {
         x: at!.x, y: at!.y, kind: "text", markdown: "",
         fontSize: Math.max(16, this.settings.size * 3), color: this.settings.color, font: this.settings.font,
       });
+    if (!item && this.settings.wrap) group.setAttr("wrapWidth", (group.getAttr("fontSize") as number) * WRAP_DEFAULT);
     if (!item) this.layer.add(group); // precisa estar no quadro para calcular a posição
     const a = group.getAttrs() as TextAttrs;
     const previous = a.markdown;
@@ -471,6 +565,8 @@ export class Board {
       // Sem espaço embaixo, o painel vai para cima do texto.
       panel.style.top = `${top + panel.offsetHeight > window.innerHeight - 8 ? Math.max(8, box.top + r.y - panel.offsetHeight - 14) : top}px`;
     };
+    this.editor = { group, isNew: !item, sync };
+    this.onChange();
     sync();
     area.addEventListener("input", sync);
     this.stage.on("xChange.edit yChange.edit scaleXChange.edit", sync);
@@ -482,6 +578,7 @@ export class Board {
       done = true;
       this.editing = false;
       this.closeEditor = null;
+      this.editor = null;
       this.stage.off(".edit");
       const value = area.value.replace(/\s+$/, "");
       frame.remove();
@@ -750,9 +847,12 @@ export class Board {
   // ---------- seleção, copiar, apagar, ordem ----------
 
   select(node: Konva.Node | null) {
+    const changed = this.selected !== node;
     this.selected = node;
     this.transformer.nodes(node ? [node] : []);
+    this.updateAnchors();
     this.transformer.moveToTop();
+    if (changed) this.onChange(); // o botão de quebra mostra o estado do texto selecionado
   }
 
   hasSelection() {
@@ -844,7 +944,10 @@ export class Board {
       const base = { ...raw, ...poseOf(n) };
       if (isTextItem(n)) {
         const a = n.getAttrs() as TextAttrs;
-        items.push({ ...base, type: "text", markdown: a.markdown, fontSize: a.fontSize, color: a.color, font: a.font });
+        const text: BoardItem = { ...base, type: "text", markdown: a.markdown, fontSize: a.fontSize, color: a.color, font: a.font };
+        if (a.wrapWidth === undefined) delete text.wrapWidth; // desligada depois de abrir o arquivo
+        else text.wrapWidth = round(a.wrapWidth);
+        items.push(text);
       } else if (n instanceof Konva.Path) {
         const b = n.getAttr("brush") as Settings;
         const points = ((n.getAttr("points") as number[][] | undefined) ?? []).flat().map(round);
@@ -886,6 +989,7 @@ export class Board {
           ...p, kind: "text", markdown: it.markdown, fontSize: num(it.fontSize, 24),
           color: String(it.color ?? "#1e1e1e"), font: (it.font as FontKind) ?? "hand",
         });
+        if (num(it.wrapWidth) > 0) node.setAttr("wrapWidth", it.wrapWidth);
         this.drawText(node);
       } else if (it.type === "stroke" && Array.isArray(it.points)) {
         const flat = it.points as number[];
@@ -958,6 +1062,19 @@ interface TextAttrs {
   fontSize: number;
   color: string;
   font: FontKind;
+  /** Largura da caixa com quebra automática; sem ela, a linha só quebra no Enter. */
+  wrapWidth?: number;
+  /** Última largura usada, para religar a quebra (não vai para o arquivo). */
+  lastWrapWidth?: number;
+}
+
+/** Arrasto de uma alça lateral de um texto com quebra automática. */
+interface SideDrag {
+  left: boolean;
+  from: Pose;
+  width: number;
+  toLocal: Konva.Transform;
+  startX: number;
 }
 
 function isTextItem(n: Konva.Node | null | undefined): n is Konva.Group {

@@ -29,6 +29,7 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: "D", label: "Ferramenta: desenho livre" },
   { keys: "1 / 2 / 3", label: "Pincel: caneta, marcador, marca-texto" },
   { keys: "[ / ]", label: "Diminuir / aumentar o pincel" },
+  { keys: "Q", label: "Quebra automática do texto selecionado ou dos novos" },
   { keys: "G", label: "Ligar ou desligar o snapping" },
   { keys: "Shift+G", label: "Grade: nenhuma, pontos, linhas" },
   { keys: "Ctrl+Z", label: "Desfazer" },
@@ -152,6 +153,8 @@ export function setupMenu(board: Board, files: Files, toggleInspector: () => voi
         }, "", f),
       ),
     );
+
+    toggle(board.wrapsSelection ? "Quebra automática de texto" : "Quebra em textos novos", "Q", board.wrapOn, () => board.toggleWrap(), "wrap");
 
     const sizeLabel = section(`Tamanho: ${s.size}px`, "size");
     const range = document.createElement("input");
@@ -392,6 +395,7 @@ export function setupMenu(board: Board, files: Files, toggleInspector: () => voi
       case "1": case "2": case "3": board.update({ brush: brushes[Number(e.key) - 1] }); break;
       case "[": board.update({ size: Math.max(1, board.settings.size - 1) }); break;
       case "]": board.update({ size: Math.min(48, board.settings.size + 1) }); break;
+      case "q": case "Q": board.toggleWrap(); break;
       case "g": board.update({ snap: !board.settings.snap }); break;
       case "G": board.update({ grid: nextGrid(board.settings.grid) }); break;
       case "i": case "I": toggleInspector(); break;

@@ -19,6 +19,7 @@ export const ICONS = {
   caneta: svg('<path d="M12 3l5 7-5 11-5-11z"/><path d="M12 10v4"/>'),
   marcador: svg('<path d="M14 5l5 5-7 7H7v-5z"/><path d="M7 17l-3 3"/>'),
   "marca-texto": svg('<path d="M9 14l8-8 3 3-8 8"/><path d="M9 14l-1 4 4-1"/><path d="M3 21h9" stroke-width="3" opacity=".45"/>'),
+  wrap: svg('<path d="M4 6h16M4 12h13a3 3 0 010 6h-4"/><path d="M15 15.5L12.5 18l2.5 2.5M4 18h4"/>'),
   hand: svg('<path d="M4 17c2-6 4-9 5-9s-1 7 1 7 3-6 5-6-1 5 1 5 2-2 4-3"/>'),
   normal: svg('<path d="M5 19l5-14 5 14M7 14h6"/><path d="M17 19v-6m0 2a2 2 0 102 2"/>'),
   code: svg('<path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/>'),

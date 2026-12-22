@@ -99,7 +99,7 @@ class Layout {
           const top = this.y;
           const pad = base * 0.4;
           this.y += pad;
-          for (const line of (t as Tokens.Code).text.split("\n")) this.inline([{ text: line || " ", code: true }], x + pad, undefined, base * 0.9);
+          for (const line of (t as Tokens.Code).text.split("\n")) this.inline([{ text: line || " ", code: true }], x + pad, width === undefined ? undefined : width - pad * 2, base * 0.9);
           this.y += pad;
           const w = width ?? this.maxX - x + pad;
           const bg = new Konva.Rect({ x, y: top, width: w, height: this.y - top, fill: "#f1f1f4", cornerRadius: 6 });
@@ -129,6 +129,8 @@ class Layout {
     let line: { x: number; run: Run; text: string }[] = [];
 
     const flush = () => {
+      // Espaço no fim da linha quebrada passaria da largura da caixa.
+      while (width !== undefined && line.length && /^\s+$/.test(line[line.length - 1].text)) x = line.pop()!.x;
       // Junta trechos vizinhos com o mesmo estilo num só texto.
       const merged: typeof line = [];
       for (const piece of line) {
