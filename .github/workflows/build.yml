@@ -1,11 +1,9 @@
 name: Build
 
-# Um push não gera build: só à mão (Actions > Run workflow) ou ao publicar uma release.
+# Nada gera build sozinho: só à mão, em Actions > Run workflow.
+# Para anexar os executáveis a uma release publicada, rode o workflow escolhendo a tag dela.
 on:
   workflow_dispatch:
-  # Publicar uma release no GitHub (com qualquer nome de tag) gera e anexa os executáveis.
-  release:
-    types: [published]
 
 permissions:
   contents: write # necessário para anexar os executáveis na release
@@ -77,10 +75,10 @@ jobs:
           name: outboard-outthink-${{ matrix.name }}
           path: out/*
 
-      # Numa release publicada, anexa os arquivos nela mesma.
+      # Rodando numa tag, anexa os arquivos na release dela.
       - name: Anexar na release
-        if: github.event_name == 'release'
+        if: github.ref_type == 'tag'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ github.event.release.tag_name }}" out/* --clobber
+        run: gh release upload "${{ github.ref_name }}" out/* --clobber
