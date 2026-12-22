@@ -30,6 +30,7 @@ pincel, tamanho, cor, snapping, inspetor de arrasto e a lista de atalhos).
 | 1 / 2 / 3 | Caneta, marcador, marca-texto |
 | [ / ] | Diminuir / aumentar o pincel |
 | Q | Quebra automática do texto selecionado; sem seleção, dos textos novos |
+| O | Organizar sozinho, em colunas (liga/desliga; fica guardado no quadro) |
 | G | Snapping (grade e alinhamento com outros itens) |
 | Shift+G | Grade visível: nenhuma, pontos, linhas (tamanho no menu) |
 | Ctrl+Z / Ctrl+Shift+Z | Desfazer / refazer |

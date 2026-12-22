@@ -6,6 +6,7 @@ import { setupVideoHover, videoEmbed } from "./video";
 import { getPreview, localImage, openLink } from "./preview";
 import { openCropper } from "./crop";
 import { FONT_FAMILIES as FONT_CSS, renderMarkdown, type FontKind } from "./markdown";
+import { cardWidth, clusters, tidy, under, union, type Box } from "./tidy";
 import { FORMAT, FORMAT_VERSION, type BoardDoc, type BoardItem } from "./format";
 
 const CARD_WIDTH = 280;
@@ -135,6 +136,7 @@ export class Board {
     });
 
     this.stage.on("pointerdown", (e) => {
+      this.finishMotion();
       // Clicar fora do texto em edição só termina a edição.
       if (this.closeEditor) {
         e.evt.preventDefault();
@@ -227,6 +229,7 @@ export class Board {
     if (tool !== "select") this.select(null);
     this.updateDraggable();
     this.stage.container().style.cursor = this.toolCursor();
+    this.settle(); // o que foi desenhado se encaixa ao sair do desenho
     this.onChange();
   }
 
@@ -306,23 +309,27 @@ export class Board {
     node.addName("item");
     node.draggable(this.settings.tool !== "draw");
     let before: Pose | null = null;
-    let z = 0;
+    let z: (readonly [Konva.Node, number])[] = [];
     node.on("dragstart", () => {
       before = pose(node);
-      z = node.zIndex();
-      node.moveToTop();
+      // No automático, os traços feitos em cima do item sobem junto, para não ficarem escondidos.
+      const over = [...this.attached].filter(([s, a]) => this.auto && a.on === node && s.getLayer() && s.zIndex() > node.zIndex()).map(([s]) => s);
+      z = [node, ...over.sort((a, b) => a.zIndex() - b.zIndex())].map((n) => [n, n.zIndex()] as const);
+      z.forEach(([n]) => n.moveToTop());
       this.transformer.moveToTop();
     });
     node.on("dragmove", () => this.snap(node));
     node.on("dragend", () => {
       this.guides.destroyChildren();
       if (!before) return;
-      const from = before, after = pose(node), zAfter = node.zIndex();
+      const from = before, after = pose(node), zFrom = z, zAfter = z.map(([n]) => [n, n.zIndex()] as const);
+      const restack = (list: typeof z) => list.forEach(([n, i]) => n.zIndex(i));
       this.record({
-        undo: () => { node.setAttrs(from); node.zIndex(z); },
-        redo: () => { node.setAttrs(after); node.zIndex(zAfter); },
+        undo: () => { node.setAttrs(from); restack(zFrom); },
+        redo: () => { node.setAttrs(after); restack([...zAfter].reverse()); }, // subindo: o de cima vai primeiro
       });
       before = null;
+      if (this.auto) this.reveal(node);
     });
     this.layer.add(item);
     if (!history) return;
@@ -330,11 +337,18 @@ export class Board {
       undo: () => { node.remove(); if (this.selected === node) this.select(null); },
       redo: () => this.layer.add(item),
     });
+    if (this.auto) this.reveal(node);
   }
 
   // ---------- desfazer / refazer ----------
 
   private record(step: Step) {
+    // No automático, a mudança e o que ela empurrou são um passo só do desfazer.
+    const moves = this.auto && this.settings.tool !== "draw" ? this.arrange() : null;
+    this.pushStep(moves ? { undo: () => { moves.undo(); step.undo(); }, redo: () => { step.redo(); moves.redo(); } } : step);
+  }
+
+  private pushStep(step: Step) {
     this.undoStack.push(step);
     if (this.undoStack.length > 300) this.undoStack.shift();
     this.redoStack = [];
@@ -349,6 +363,7 @@ export class Board {
   undo() {
     const step = this.undoStack.pop();
     if (!step) return;
+    this.finishMotion();
     step.undo();
     this.redoStack.push(step);
     this.afterHistory();
@@ -358,6 +373,7 @@ export class Board {
   redo() {
     const step = this.redoStack.pop();
     if (!step) return;
+    this.finishMotion();
     step.redo();
     this.undoStack.push(step);
     this.afterHistory();
@@ -366,9 +382,175 @@ export class Board {
 
   private afterHistory() {
     if (this.selected && !this.selected.getLayer()) this.select(null);
+    this.attached.clear(); // as posições voltaram: descobre de novo em que item está cada traço
+    this.settle();
     this.transformer.forceUpdate();
     this.transformer.moveToTop();
     this.layer.batchDraw();
+  }
+
+  // ---------- organizar sozinho (contas em tidy.ts) ----------
+
+  /** Ligado, tudo que entra, muda ou sai do quadro se encaixa em colunas. Fica guardado no arquivo. */
+  auto = false;
+  /** Traço feito em cima de um item, e onde os dois estavam na última arrumação. */
+  private attached = new Map<Konva.Node, { on: Konva.Node; onWas: Konva.Transform; was: string }>();
+  private motion: { frame: number; nodes: Map<Konva.Node, { x: number; y: number }> } | null = null;
+
+  toggleAuto() {
+    this.finishMotion();
+    const on = !this.auto;
+    const view = () => ({ x: this.stage.x(), y: this.stage.y(), scaleX: this.stage.scaleX(), scaleY: this.stage.scaleY() });
+    const before = view();
+    this.auto = on;
+    const moves = on ? this.arrange() : null;
+    if (on) this.fit();
+    const after = view();
+    this.pushStep({
+      undo: () => { this.auto = !on; moves?.undo(); this.stage.setAttrs(before); this.onChange(); },
+      redo: () => { this.auto = on; moves?.redo(); this.stage.setAttrs(after); this.onChange(); },
+    });
+    this.onChange();
+  }
+
+  /** Rearruma depois de algo que não é um passo do desfazer (chegou a prévia de um link, saiu do desenho). */
+  private settle() {
+    if (!this.auto || this.editing || this.settings.tool === "draw") return;
+    // No meio de um arrasto nada se mexe: soltar já arruma.
+    if (this.transformer.isTransforming() || this.items().some((n) => n.isDragging())) return;
+    if (this.arrange().moved) this.onEdit();
+  }
+
+  private boxOf(n: Konva.Node): Box {
+    const r = n.getClientRect({ relativeTo: this.layer, skipShadow: true });
+    return { x: r.x, y: r.y, w: r.width, h: r.height };
+  }
+
+  /** Encaixa todos os itens nas colunas e devolve como desfazer. */
+  private arrange(): Step & { moved: boolean } {
+    this.finishMotion();
+    const all = this.items() as Konva.Node[];
+    const before = all.map((n) => [n, pose(n)] as const);
+    const items = all.filter((n) => !(n instanceof Konva.Path));
+    const strokes = all.filter((n) => n instanceof Konva.Path);
+
+    // Em que item está cada traço. Se só o item foi movido, o traço continua sendo dele.
+    const itemBoxes = items.map((n) => this.boxOf(n));
+    const links = new Map<Konva.Node, { on: Konva.Node; onWas: Konva.Transform }>();
+    const loose: Konva.Node[] = [];
+    for (const s of strokes) {
+      const known = this.attached.get(s);
+      if (known && known.on.getLayer() && known.was === JSON.stringify(pose(s))) {
+        links.set(s, known);
+        continue;
+      }
+      const i = under(this.boxOf(s), itemBoxes);
+      if (i < 0) loose.push(s);
+      else links.set(s, { on: items[i], onWas: items[i].getTransform().copy() });
+    }
+
+    // Cartões ocupam colunas inteiras; textos e desenhos mantêm o tamanho.
+    for (const n of items) {
+      if (isTextItem(n) || Math.abs(Math.sin((n.rotation() * Math.PI) / 180)) > 0.01) continue;
+      const w = CARD_WIDTH * Math.abs(n.scaleX());
+      const k = cardWidth(w) / w;
+      if (Math.abs(k - 1) > 1e-6) n.scale({ x: n.scaleX() * k, y: n.scaleY() * k });
+    }
+
+    const looseBoxes = loose.map((n) => this.boxOf(n));
+    const pins = [
+      ...items.map((n) => ({ nodes: [n], box: this.boxOf(n) })),
+      ...clusters(looseBoxes).map((ids) => ({ nodes: ids.map((i) => loose[i]), box: union(ids.map((i) => looseBoxes[i])) })),
+    ];
+    tidy(pins.map((p) => p.box)).forEach((to, i) => {
+      const { nodes, box } = pins[i];
+      const dx = to.x - box.x, dy = to.y - box.y;
+      if (Math.abs(dx) < 0.1 && Math.abs(dy) < 0.1) return;
+      for (const n of nodes) n.position({ x: n.x() + dx, y: n.y() + dy });
+    });
+
+    // Os traços acompanham o item em que foram feitos: posição, tamanho e giro.
+    this.attached.clear();
+    for (const [s, { on, onWas }] of links) {
+      const now = on.getTransform().copy();
+      if (now.m.some((v, i) => Math.abs(v - onWas.m[i]) > 1e-6)) {
+        const t = now.copy().multiply(onWas.copy().invert()).multiply(s.getTransform()).decompose();
+        s.setAttrs({ x: t.x, y: t.y, scaleX: t.scaleX, scaleY: t.scaleY, rotation: t.rotation });
+      }
+      this.attached.set(s, { on, onWas: now, was: JSON.stringify(pose(s)) });
+    }
+
+    const after = all.map((n) => [n, pose(n)] as const);
+    const moved = after.some(([, p], i) => JSON.stringify(p) !== JSON.stringify(before[i][1]));
+    if (moved) this.glide(before);
+    this.transformer.forceUpdate();
+    this.layer.batchDraw();
+    return {
+      moved,
+      undo: () => before.forEach(([n, p]) => n.setAttrs(p)),
+      redo: () => after.forEach(([n, p]) => n.setAttrs(p)),
+    };
+  }
+
+  /**
+   * Desliza os itens do lugar antigo até o novo. A posição de verdade já é a nova (salvar no meio não
+   * grava nada errado): só o `offset`, que não vai para o arquivo, é animado.
+   */
+  private glide(before: (readonly [Konva.Node, Pose])[]) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const nodes = new Map<Konva.Node, { x: number; y: number }>();
+    for (const [n, from] of before) {
+      const dx = from.x - n.x(), dy = from.y - n.y();
+      if (!dx && !dy) continue;
+      const t = new Konva.Transform();
+      t.rotate((n.rotation() * Math.PI) / 180);
+      t.scale(n.scaleX(), n.scaleY());
+      const p = t.invert().point({ x: dx, y: dy });
+      nodes.set(n, { x: -p.x, y: -p.y });
+    }
+    const start = performance.now();
+    const step = (now: number) => {
+      const left = (1 - Math.min(1, Math.max(0, (now - start) / 220))) ** 3;
+      if (!left) return this.finishMotion();
+      nodes.forEach((o, n) => n.offset({ x: o.x * left, y: o.y * left }));
+      this.transformer.forceUpdate();
+      this.motion!.frame = requestAnimationFrame(step);
+    };
+    this.motion = { frame: 0, nodes };
+    step(start);
+  }
+
+  private finishMotion() {
+    if (!this.motion) return;
+    cancelAnimationFrame(this.motion.frame);
+    this.motion.nodes.forEach((_, n) => n.offset({ x: 0, y: 0 }));
+    this.motion = null;
+    this.transformer.forceUpdate();
+  }
+
+  /** Enquadra tudo na janela, sem passar de 100%. */
+  private fit() {
+    const nodes = this.items() as Konva.Node[];
+    if (!nodes.length) return;
+    this.finishMotion();
+    const b = union(nodes.map((n) => this.boxOf(n)));
+    const pad = 80; // livre da barra lateral, da barra de título e do rodapé
+    const w = this.stage.width() - pad * 2, h = this.stage.height() - pad * 2;
+    const s = Math.max(MIN_SCALE, Math.min(1, w / b.w, h / b.h));
+    this.stage.scale({ x: s, y: s });
+    // Não coube nem no zoom mínimo: mostra a partir do começo.
+    this.stage.position({ x: pad + Math.max(0, (w - b.w * s) / 2) - b.x * s, y: pad + Math.max(0, (h - b.h * s) / 2) - b.y * s });
+  }
+
+  /** Se a arrumação levou o item para fora da tela, leva a vista até ele. */
+  private reveal(n: Konva.Node) {
+    const v = this.visibleArea(), o = n.offset();
+    n.offset({ x: 0, y: 0 }); // onde ele vai parar, não onde a animação está
+    const b = this.boxOf(n);
+    n.offset(o);
+    if (b.x < v.x + v.width && b.x + b.w > v.x && b.y < v.y + v.height && b.y + b.h > v.y) return;
+    const s = this.stage.scaleX();
+    this.stage.position({ x: this.stage.width() / 2 - (b.x + b.w / 2) * s, y: this.stage.height() / 2 - (b.y + b.h / 2) * s });
   }
 
   // ---------- desenho livre ----------
@@ -591,6 +773,7 @@ export class Board {
         set(previous);
         if (item) this.removeWithUndo(item);
         else group.destroy();
+        this.settle();
         this.select(null);
         this.layer.batchDraw();
         return;
@@ -604,6 +787,7 @@ export class Board {
         this.select(group);
       } else {
         if (previous !== value) this.record({ undo: () => set(previous), redo: () => set(value) });
+        this.settle();
         this.select(group);
       }
       this.layer.batchDraw();
@@ -703,6 +887,7 @@ export class Board {
   async updateCard(group: Konva.Group, content: DropContent) {
     if (!group.getLayer()) return; // apagado enquanto a prévia carregava
     await this.fillCard(group, content);
+    this.settle(); // o cartão mudou de altura
     this.transformer.forceUpdate();
     this.onEdit();
   }
@@ -721,6 +906,7 @@ export class Board {
       const next = { ...content, images: content.images.map((im, i) => (i === index ? { ...im, crop: c } : im)) };
       if (!c) delete next.images[index].crop;
       void this.fillCard(group, next).then(() => {
+        this.settle();
         this.transformer.forceUpdate();
         this.layer.batchDraw();
       });
@@ -957,7 +1143,7 @@ export class Board {
       }
     }
     const view = { x: round(this.stage.x()), y: round(this.stage.y()), scale: this.stage.scaleX() };
-    return { ...this.docExtra, format: FORMAT, formatVersion: Math.max(FORMAT_VERSION, this.docVersion), view, items };
+    return { ...this.docExtra, ...(this.auto && { auto: true }), format: FORMAT, formatVersion: Math.max(FORMAT_VERSION, this.docVersion), view, items };
   }
 
   private docExtra: Record<string, unknown> = {};
@@ -970,6 +1156,10 @@ export class Board {
     this.undoStack = [];
     this.redoStack = [];
     const { format: _f, formatVersion, view, items, ...extra } = doc;
+    this.finishMotion();
+    this.attached.clear();
+    this.auto = extra.auto === true;
+    if (this.auto) delete extra.auto;
     this.docExtra = extra;
     this.docVersion = formatVersion;
     if (view) {
@@ -1020,6 +1210,9 @@ export class Board {
     }
     this.updateDraggable();
     await Promise.all(pending);
+    this.settle();
+    this.finishMotion();
+    this.onChange();
     this.transformer.moveToTop();
     this.layer.batchDraw();
   }

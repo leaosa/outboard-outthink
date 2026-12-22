@@ -82,6 +82,7 @@ export function setupToolbar(board: Board, files: Files, actions: { toggleInspec
       wrap,
       button(s.grid === "dots" ? "dots" : s.grid === "lines" ? "grid" : "grid-off", "Grade: nenhuma, pontos, linhas (Shift+G)", () =>
         board.update({ grid: nextGrid(board.settings.grid) }), s.grid !== "off", true),
+      button("tidy", "Organizar sozinho, em colunas (O)", () => board.toggleAuto(), board.auto, true),
       button("snap", "Snapping (G)", () => board.update({ snap: !board.settings.snap }), s.snap, true),
       button("link", "Prévia de links (L)", () => board.update({ linkPreview: !board.settings.linkPreview }), s.linkPreview, true),
       button("titlebar", "Barra de título", () => {

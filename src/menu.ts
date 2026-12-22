@@ -30,6 +30,7 @@ export const SHORTCUTS: Shortcut[] = [
   { keys: "1 / 2 / 3", label: "Pincel: caneta, marcador, marca-texto" },
   { keys: "[ / ]", label: "Diminuir / aumentar o pincel" },
   { keys: "Q", label: "Quebra automática do texto selecionado ou dos novos" },
+  { keys: "O", label: "Organizar sozinho, em colunas" },
   { keys: "G", label: "Ligar ou desligar o snapping" },
   { keys: "Shift+G", label: "Grade: nenhuma, pontos, linhas" },
   { keys: "Ctrl+Z", label: "Desfazer" },
@@ -76,7 +77,7 @@ export function setupMenu(board: Board, files: Files, toggleInspector: () => voi
     const dot = document.createElement("span");
     dot.className = "swatch";
     dot.style.background = s.color;
-    status.append(icon(s.tool === "draw" ? s.brush : s.tool), dot, `${toolNames[s.tool]}${extra}${s.snap ? " · snapping" : ""} · clique direito para opções`);
+    status.append(icon(s.tool === "draw" ? s.brush : s.tool), dot, `${toolNames[s.tool]}${extra}${board.auto ? " · organizando sozinho" : ""}${s.snap ? " · snapping" : ""} · clique direito para opções`);
   };
   const renderToolbar = setupToolbar(board, files, { toggleInspector, showShortcuts: () => showShortcuts() });
   board.onChange = () => {
@@ -216,6 +217,7 @@ export function setupMenu(board: Board, files: Files, toggleInspector: () => voi
       localStorage.setItem("outboard.toolbar", toolbarVisible() ? "hidden" : "shown");
       renderToolbar();
     }, "collapse");
+    toggle("Organizar sozinho", "O", board.auto, () => board.toggleAuto(), "tidy");
     toggle("Snapping", "G", s.snap, () => board.update({ snap: !board.settings.snap }), "snap");
     toggle("Prévia de links", "L", s.linkPreview, () =>
       board.update({ linkPreview: !board.settings.linkPreview }), "link",
@@ -396,6 +398,7 @@ export function setupMenu(board: Board, files: Files, toggleInspector: () => voi
       case "[": board.update({ size: Math.max(1, board.settings.size - 1) }); break;
       case "]": board.update({ size: Math.min(48, board.settings.size + 1) }); break;
       case "q": case "Q": board.toggleWrap(); break;
+      case "o": case "O": board.toggleAuto(); break;
       case "g": board.update({ snap: !board.settings.snap }); break;
       case "G": board.update({ grid: nextGrid(board.settings.grid) }); break;
       case "i": case "I": toggleInspector(); break;
