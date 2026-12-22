@@ -1,9 +1,7 @@
 name: Build
 
+# Um push não gera build: só à mão (Actions > Run workflow) ou ao publicar uma release.
 on:
-  push:
-    branches: ["**"]
-  pull_request:
   workflow_dispatch:
   # Publicar uma release no GitHub (com qualquer nome de tag) gera e anexa os executáveis.
   release:
